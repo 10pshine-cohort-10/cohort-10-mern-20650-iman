@@ -60,8 +60,14 @@ const ProfilePage = (): React.JSX.Element => {
 
   const handleLogout = async (): Promise<void> => {
     setLoggingOut(true);
-    await logout();
-    navigate('/login', { replace: true });
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } catch (err: unknown) {
+      setError(err instanceof ApiError ? err.message : 'Failed to log out.');
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   const displayUser = profile ?? authUser;
