@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import Layout from '../components/Layout';
+import ProtectedRoute from '../components/ProtectedRoute';
 import DashboardPage from '../pages/DashboardPage';
 import LoginPage from '../pages/LoginPage';
 import SignupPage from '../pages/SignupPage';
@@ -20,13 +21,15 @@ const AppRouter = (): React.JSX.Element => (
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
 
-      {/* App layout with navbar */}
-      <Route element={<Layout />}>
-        <Route index element={<DashboardPage />} />
-        <Route path="/notes/new" element={<NewNotePage />} />
-        <Route path="/notes/:id" element={<NoteDetailPage />} />
-        <Route path="/trash" element={<TrashPage />} />
-        <Route path="/profile" element={<ProfilePage />} />
+      {/* Protected app layout with navbar */}
+      <Route element={<ProtectedRoute />}>
+        <Route element={<Layout />}>
+          <Route index element={<DashboardPage />} />
+          <Route path="/notes/new" element={<NewNotePage />} />
+          <Route path="/notes/:id" element={<NoteDetailPage />} />
+          <Route path="/trash" element={<TrashPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
+        </Route>
       </Route>
 
       {/* 404 */}
