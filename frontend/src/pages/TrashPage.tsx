@@ -92,11 +92,11 @@ const TrashPage = (): React.JSX.Element => {
   };
 
   const handleRestore = async (note: Note): Promise<void> => {
-    setBusyId(note._id);
+    setBusyId(note.id);
     setError(null);
     try {
-      await restoreNoteApi(note._id);
-      setNotes((prev) => prev.filter((item) => item._id !== note._id));
+      await restoreNoteApi(note.id);
+      setNotes((prev) => prev.filter((item) => item._id !== note.id));
       setStatusMessage(`Restored "${note.title}" back to your dashboard.`);
     } catch (err: unknown) {
       setError(err instanceof ApiError ? err.message : 'Could not restore note.');
@@ -106,11 +106,11 @@ const TrashPage = (): React.JSX.Element => {
   };
 
   const handlePermanentDelete = async (note: Note): Promise<void> => {
-    setBusyId(note._id);
+    setBusyId(note.id);
     setError(null);
     try {
-      await permanentDeleteNoteApi(note._id);
-      setNotes((prev) => prev.filter((item) => item._id !== note._id));
+      await permanentDeleteNoteApi(note.id);
+      setNotes((prev) => prev.filter((item) => item._id !== note.id));
       setConfirmDeleteId(null);
       setStatusMessage(`Permanently deleted "${note.title}".`);
     } catch (err: unknown) {
@@ -196,12 +196,12 @@ const TrashPage = (): React.JSX.Element => {
         <div className="space-y-4">
           {notes.map((note) => {
             const safeHtml = sanitizeHtml(note.content || '');
-            const isBusy = busyId === note._id;
-            const isConfirming = confirmDeleteId === note._id;
+            const isBusy = busyId === note.id;
+            const isConfirming = confirmDeleteId === note.id;
 
             return (
               <article
-                key={note._id}
+                key={note.id}
                 className="flex flex-col justify-between gap-4 rounded-xl border border-gray-200 bg-white p-5 shadow-xs dark:border-gray-800 dark:bg-gray-900 sm:flex-row sm:items-center"
               >
                 <div className="min-w-0 flex-1">
@@ -255,7 +255,7 @@ const TrashPage = (): React.JSX.Element => {
                     <button
                       type="button"
                       disabled={isBusy}
-                      onClick={() => setConfirmDeleteId(note._id)}
+                      onClick={() => setConfirmDeleteId(note.id)}
                       className="cursor-pointer rounded-lg border border-red-300 px-3.5 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50 dark:border-red-900/70 dark:text-red-400 dark:hover:bg-red-950/40"
                     >
                       Delete Forever
