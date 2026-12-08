@@ -65,12 +65,12 @@ const DashboardPage = (): React.JSX.Element => {
   };
 
   const handleMoveToTrash = async (note: Note): Promise<void> => {
-    setDeletingId(note._id);
+    setDeletingId(note.id);
     setError(null);
     try {
-      await softDeleteNoteApi(note._id);
-      setNotes((prev) => prev.filter((item) => item._id !== note._id));
-      setToast({ noteId: note._id, title: note.title });
+      await softDeleteNoteApi(note.id);
+      setNotes((prev) => prev.filter((item) => item._id !== note.id));
+      setToast({ noteId: note.id, title: note.title });
     } catch (err: unknown) {
       setError(err instanceof ApiError ? err.message : 'Could not move note to trash.');
     } finally {
