@@ -50,20 +50,30 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
   }, []);
 
   const login = useCallback(async (payload: LoginPayload): Promise<User> => {
-    const loggedInUser = await loginApi(payload);
-    setUser(loggedInUser);
-    return loggedInUser;
+    try {
+      const loggedInUser = await loginApi(payload);
+      setUser(loggedInUser);
+      return loggedInUser;
+    } catch (error: unknown) {
+      throw error instanceof Error ? error : new Error('Login failed');
+    }
   }, []);
 
   const signup = useCallback(async (payload: SignupPayload): Promise<User> => {
-    const createdUser = await signupApi(payload);
-    setUser(createdUser);
-    return createdUser;
+    try {
+      const createdUser = await signupApi(payload);
+      setUser(createdUser);
+      return createdUser;
+    } catch (error: unknown) {
+      throw error instanceof Error ? error : new Error('Signup failed');
+    }
   }, []);
 
   const logout = useCallback(async (): Promise<void> => {
     try {
       await logoutApi();
+    } catch {
+      // Clear local session state even if server logout request fails
     } finally {
       setUser(null);
     }
