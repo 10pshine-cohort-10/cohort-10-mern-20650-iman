@@ -96,7 +96,7 @@ const TrashPage = (): React.JSX.Element => {
     setError(null);
     try {
       await restoreNoteApi(note.id);
-      setNotes((prev) => prev.filter((item) => item._id !== note.id));
+      setNotes((prev) => prev.filter((item) => item.id !== note.id));
       setStatusMessage(`Restored "${note.title}" back to your dashboard.`);
     } catch (err: unknown) {
       setError(err instanceof ApiError ? err.message : 'Could not restore note.');
@@ -110,7 +110,7 @@ const TrashPage = (): React.JSX.Element => {
     setError(null);
     try {
       await permanentDeleteNoteApi(note.id);
-      setNotes((prev) => prev.filter((item) => item._id !== note.id));
+      setNotes((prev) => prev.filter((item) => item.id !== note.id));
       setConfirmDeleteId(null);
       setStatusMessage(`Permanently deleted "${note.title}".`);
     } catch (err: unknown) {
