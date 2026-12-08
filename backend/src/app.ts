@@ -9,6 +9,7 @@ import { errorHandler } from "./middleware/errorHandler.js";
 import { AppError } from "./utils/AppError.js";
 import { getDBStatus } from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
+import noteRoutes from "./routes/noteRoutes.js";
 import { protect } from "./middleware/auth.js";
 import { authController } from "./controllers/authController.js";
 
@@ -23,13 +24,13 @@ app.use(
   }),
 );
 
+// HTTP Request logging with Pino (registered before body parsers to log parser rejections)
+app.use(requestLogger);
+
 // Body and Cookie parsers
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
-
-// HTTP Request logging with Pino
-app.use(requestLogger);
 
 // Health check endpoint
 app.get("/api/health", (_req: Request, res: Response) => {
@@ -53,6 +54,7 @@ app.get("/api/test-error", (_req: Request, _res: Response) => {
 
 // API Routes
 app.use("/api/auth", authRoutes);
+app.use("/api/notes", noteRoutes);
 app.get("/api/users/me", protect, authController.getMe);
 
 // 404 handler
