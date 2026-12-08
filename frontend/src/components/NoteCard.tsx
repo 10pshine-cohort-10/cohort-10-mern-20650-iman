@@ -17,7 +17,7 @@ const NoteCard = ({ note, onDelete, deleting = false }: NoteCardProps): React.JS
       <div>
         <div className="flex items-start justify-between gap-2">
           <Link
-            to={`/notes/${note._id}`}
+            to={`/notes/${note.id}`}
             className="line-clamp-2 text-base font-semibold text-gray-900 transition-colors hover:text-indigo-600 dark:text-gray-100 dark:hover:text-indigo-400"
           >
             {note.title}
@@ -32,7 +32,7 @@ const NoteCard = ({ note, onDelete, deleting = false }: NoteCardProps): React.JS
           )}
         </div>
 
-        <Link to={`/notes/${note._id}`} className="mt-2.5 block">
+        <Link to={`/notes/${note.id}`} className="mt-2.5 block">
           {safeHtml ? (
             <div
               className="line-clamp-4 text-sm leading-relaxed text-gray-600 dark:text-gray-300 [&_h1]:text-sm [&_h1]:font-semibold [&_h2]:text-sm [&_h2]:font-semibold [&_p]:mb-1 [&_ul]:list-disc [&_ul]:pl-4"
@@ -63,7 +63,7 @@ const NoteCard = ({ note, onDelete, deleting = false }: NoteCardProps): React.JS
         </span>
         <div className="flex items-center gap-2">
           <Link
-            to={`/notes/${note._id}`}
+            to={`/notes/${note.id}`}
             className="rounded-md px-2.5 py-1 text-xs font-medium text-indigo-600 transition hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/50"
           >
             Edit

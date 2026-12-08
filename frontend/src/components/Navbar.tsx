@@ -21,8 +21,13 @@ const Navbar = (): React.JSX.Element => {
 
   const handleLogout = async (): Promise<void> => {
     setMenuOpen(false);
-    await logout();
-    navigate('/login', { replace: true });
+    try {
+      await logout();
+    } catch {
+      // Local auth state is already cleared on logout failure
+    } finally {
+      navigate('/login', { replace: true });
+    }
   };
 
   const navLinkClass = ({ isActive }: { isActive: boolean }): string =>
