@@ -115,7 +115,7 @@ const NoteDetailPage = (): React.JSX.Element => {
       </div>
 
       <NoteEditor
-        key={note._id}
+        key={note.id}
         initialTitle={note.title}
         initialContent={note.content}
         submitLabel="Save Changes"
