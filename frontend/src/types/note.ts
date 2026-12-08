@@ -15,8 +15,7 @@ export const NOTE_COLORS = [
 export type NoteColor = (typeof NOTE_COLORS)[number];
 
 export interface Note {
-  _id: string;
-  user: string;
+  id: string;
   title: string;
   content: string;
   plainText: string;

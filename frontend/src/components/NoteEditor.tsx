@@ -25,6 +25,7 @@ const NoteEditor = ({
 }: NoteEditorProps): React.JSX.Element => {
   const [title, setTitle] = useState(initialTitle);
   const [titleError, setTitleError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const editor = useEditor({
     extensions: [StarterKit],
@@ -52,19 +53,27 @@ const NoteEditor = ({
     }
 
     setTitleError(null);
+    setSubmitError(null);
     const rawHtml = editor ? editor.getHTML() : initialContent;
     const cleanHtml = sanitizeHtml(rawHtml);
-    await onSubmit(trimmedTitle, cleanHtml);
+
+    try {
+      await onSubmit(trimmedTitle, cleanHtml);
+    } catch (err: unknown) {
+      setSubmitError(err instanceof Error ? err.message : 'Unable to save note.');
+    }
   };
+
+  const displayError = error || submitError;
 
   return (
     <form onSubmit={handleSubmit} noValidate className="space-y-5">
-      {error && (
+      {displayError && (
         <div
           role="alert"
           className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300"
         >
-          {error}
+          {displayError}
         </div>
       )}
 
