@@ -1,20 +1,129 @@
-import { useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { getNoteByIdApi, updateNoteApi } from '../api/notesApi';
+import NoteEditor from '../components/NoteEditor';
+import { ApiError } from '../types/api';
+import type { Note } from '../types/note';
 
 const NoteDetailPage = (): React.JSX.Element => {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+
+  const [note, setNote] = useState<Note | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!id) {
+      return;
+    }
+
+    let active = true;
+
+    const loadNote = async (): Promise<void> => {
+      try {
+        const fetched = await getNoteByIdApi(id);
+        if (active) {
+          setNote(fetched);
+          setLoadError(null);
+        }
+      } catch (err: unknown) {
+        if (active) {
+          setLoadError(err instanceof ApiError ? err.message : 'Failed to load note.');
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void loadNote();
+
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  const handleUpdate = async (title: string, content: string): Promise<void> => {
+    if (!id) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await updateNoteApi(id, { title, content });
+      navigate('/', { replace: true });
+    } catch (err: unknown) {
+      setSaveError(err instanceof ApiError ? err.message : 'Failed to save changes.');
+      setSaving(false);
+    }
+  };
+
+  if (!id) {
+    return (
+      <section className="mx-auto max-w-3xl py-12 text-center">
+        <p className="text-sm text-red-600 dark:text-red-400">Invalid note ID.</p>
+        <Link
+          to="/"
+          className="mt-4 inline-block text-sm font-medium text-indigo-600 dark:text-indigo-400"
+        >
+          ← Back to Dashboard
+        </Link>
+      </section>
+    );
+  }
+
+  if (loading) {
+    return (
+      <section className="mx-auto max-w-3xl space-y-4" aria-busy="true">
+        <div className="h-8 w-48 animate-pulse rounded-md bg-gray-200 dark:bg-gray-800" />
+        <div className="h-11 w-full animate-pulse rounded-lg bg-gray-200 dark:bg-gray-800" />
+        <div className="h-72 w-full animate-pulse rounded-xl bg-gray-200 dark:bg-gray-800" />
+      </section>
+    );
+  }
+
+  if (loadError || !note) {
+    return (
+      <section className="mx-auto max-w-lg rounded-2xl border border-red-200 bg-red-50 p-8 text-center dark:border-red-900/60 dark:bg-red-950/40">
+        <h1 className="text-lg font-semibold text-red-800 dark:text-red-200">
+          Could not open note
+        </h1>
+        <p className="mt-2 text-sm text-red-700 dark:text-red-300">
+          {loadError || 'This note was not found or you do not have access to it.'}
+        </p>
+        <Link
+          to="/"
+          className="mt-5 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
+        >
+          Back to Dashboard
+        </Link>
+      </section>
+    );
+  }
 
   return (
-    <section className="flex flex-col items-center justify-center flex-1 p-6">
-      <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-xs transition-colors dark:border-gray-800 dark:bg-gray-900">
-        <span className="text-4xl">📄</span>
-        <h1 className="mt-4 text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
-          Note Details
+    <section className="mx-auto max-w-3xl space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
+          Edit Note
         </h1>
-        <p className="mt-2 font-mono text-xs text-indigo-600 dark:text-indigo-400">ID: {id}</p>
-        <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-          Rich editor and autosave coming in T8.
+        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          Update your note and click Save Changes when finished.
         </p>
       </div>
+
+      <NoteEditor
+        key={note._id}
+        initialTitle={note.title}
+        initialContent={note.content}
+        submitLabel="Save Changes"
+        submitting={saving}
+        error={saveError}
+        onSubmit={handleUpdate}
+        onCancel={() => navigate('/')}
+      />
     </section>
   );
 };
