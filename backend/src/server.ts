@@ -8,31 +8,29 @@ let server: Server | undefined;
 let isShuttingDown = false;
 let exitStatusCode = 0;
 
-// Retry connecting to MongoDB using bounded exponential backoff
-const connectWithRetry = async (maxRetries = 5, initialDelayMs = 1000): Promise<void> => {
+// Retry connecting to MongoDB using bounded exponential backoff until connected or shutting down
+const connectWithRetry = async (initialDelayMs = 1000, maxDelayMs = 30000): Promise<void> => {
   let attempt = 0;
   let delay = initialDelayMs;
 
-  while (attempt < maxRetries) {
+  while (!isShuttingDown) {
     attempt++;
     try {
       await connectDB();
       return;
     } catch (dbError: unknown) {
       const err = dbError instanceof Error ? dbError : new Error(String(dbError));
-      logger.warn(
-        `MongoDB connection attempt ${attempt}/${maxRetries} failed: ${err.message}. Retrying in ${delay}ms...`,
+      const logFn = attempt <= 5 ? logger.warn.bind(logger) : logger.error.bind(logger);
+      logFn(
+        `MongoDB connection attempt ${attempt} failed: ${err.message}. Retrying in ${delay}ms...`,
       );
-      if (attempt < maxRetries) {
-        await new Promise((resolve) => setTimeout(resolve, delay));
-        delay = Math.min(delay * 2, 8000); // Bounded exponential backoff
+      if (isShuttingDown) {
+        return;
       }
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      delay = Math.min(delay * 2, maxDelayMs);
     }
   }
-
-  logger.warn(
-    "MongoDB could not connect after maximum retries. Server running; health check will report DB status.",
-  );
 };
 
 const startServer = async (): Promise<void> => {
@@ -40,7 +38,13 @@ const startServer = async (): Promise<void> => {
     // Start DB connection with retry in background so server listens immediately
     void connectWithRetry();
 
-    server = app.listen(env.port, () => {
+    server = app.listen(env.port, (listenErr?: Error) => {
+      if (listenErr) {
+        logger.fatal({ err: listenErr }, `Failed to bind port ${env.port}: ${listenErr.message}`);
+        shutdown("listenError", 1);
+        return;
+      }
+
       logger.info(
         `🚀 Server started on port ${env.port} in [${env.nodeEnv}] mode. Health check at http://localhost:${env.port}/api/health`,
       );

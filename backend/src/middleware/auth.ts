@@ -29,18 +29,19 @@ export const clearAuthCookie = (res: Response): void => {
   });
 };
 
+const extractToken = (req: Request): string | undefined => {
+  if (req.cookies && req.cookies.token) {
+    return req.cookies.token as string;
+  }
+  if (req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
+    return req.headers.authorization.split(" ")[1];
+  }
+  return undefined;
+};
+
 export const protect = asyncHandler(
   async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
-    let token: string | undefined;
-
-    // 1. Check httpOnly cookie first
-    if (req.cookies && req.cookies.token) {
-      token = req.cookies.token as string;
-    }
-    // 2. Fallback to Authorization Bearer header
-    else if (req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
-      token = req.headers.authorization.split(" ")[1];
-    }
+    const token = extractToken(req);
 
     if (!token) {
       throw new AppError(
@@ -50,7 +51,6 @@ export const protect = asyncHandler(
       );
     }
 
-    // 3. Verify JWT signature
     let decoded;
     try {
       decoded = authService.verifyToken(token);
@@ -58,11 +58,27 @@ export const protect = asyncHandler(
       throw new AppError("Invalid or expired session. Please log in again.", 401, "INVALID_TOKEN");
     }
 
-    // 4. Verify user still exists
     const currentUser = await authService.getCurrentUser(decoded.id);
-
-    // 5. Grant access: attach user to request
     req.user = currentUser;
+    next();
+  },
+);
+
+export const optionalAuth = asyncHandler(
+  async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
+    const token = extractToken(req);
+    if (!token) {
+      next();
+      return;
+    }
+
+    try {
+      const decoded = authService.verifyToken(token);
+      req.user = await authService.getCurrentUser(decoded.id);
+    } catch {
+      // Allow logout to proceed and clear cookies even with expired or invalid tokens
+    }
+
     next();
   },
 );
