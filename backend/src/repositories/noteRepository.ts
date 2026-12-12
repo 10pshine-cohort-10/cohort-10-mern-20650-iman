@@ -2,123 +2,66 @@ import mongoose from "mongoose";
 import { Note, type INote } from "../models/Note.js";
 import type { CreateNoteDTO, NoteFilterQuery } from "../types/note.js";
 
-type NoteFilter = Record<string, unknown>;
+const toObjectId = (id: string) => new mongoose.Types.ObjectId(id);
+
+const ownedBy = (id: string, userId: string) => ({
+  _id: toObjectId(id),
+  user: toObjectId(userId),
+});
 
 export class NoteRepository {
-  public async create(
-    userId: string,
-    data: CreateNoteDTO & { plainText: string },
-  ): Promise<INote> {
-    const note = new Note({
-      ...data,
-      user: new mongoose.Types.ObjectId(userId),
-    });
-    return note.save();
+  public create(userId: string, data: CreateNoteDTO & { plainText: string }): Promise<INote> {
+    return Note.create({ ...data, user: toObjectId(userId) });
   }
 
-  public async findActiveByUser(
-    userId: string,
-    filters?: NoteFilterQuery,
-  ): Promise<INote[]> {
-    const query: NoteFilter = {
-      user: new mongoose.Types.ObjectId(userId),
-      deletedAt: null,
-    };
+  public findActiveByUser(userId: string, filters: NoteFilterQuery = {}): Promise<INote[]> {
+    const query: Record<string, unknown> = { user: toObjectId(userId), deletedAt: null };
 
-    if (filters?.tag) {
-      query.tags = filters.tag.trim().toLowerCase();
-    }
+    if (filters.tag) query.tags = filters.tag.toLowerCase();
+    if (filters.color) query.color = filters.color;
+    if (filters.pinned !== undefined) query.pinned = filters.pinned;
+    if (filters.search) query.$text = { $search: filters.search };
 
-    if (filters?.color) {
-      query.color = filters.color;
-    }
-
-    if (typeof filters?.pinned === "boolean") {
-      query.pinned = filters.pinned;
-    }
-
-    if (filters?.search && filters.search.trim().length > 0) {
-      query.$text = { $search: filters.search.trim() };
-    }
-
-    return Note.find(query)
-      .sort({ pinned: -1, updatedAt: -1 })
-      .exec();
+    return Note.find(query).sort({ pinned: -1, updatedAt: -1 }).exec();
   }
 
-  public async findTrashByUser(userId: string): Promise<INote[]> {
-    return Note.find({
-      user: new mongoose.Types.ObjectId(userId),
-      deletedAt: { $ne: null },
-    })
+  public findTrashByUser(userId: string): Promise<INote[]> {
+    return Note.find({ user: toObjectId(userId), deletedAt: { $ne: null } })
       .sort({ deletedAt: -1 })
       .exec();
   }
 
-  public async findByIdAndUser(
-    id: string,
-    userId: string,
-    includeTrash = false,
-  ): Promise<INote | null> {
-    const query: NoteFilter = {
-      _id: new mongoose.Types.ObjectId(id),
-      user: new mongoose.Types.ObjectId(userId),
-    };
-
-    if (!includeTrash) {
-      query.deletedAt = null;
-    }
-
-    return Note.findOne(query).exec();
+  public findActiveById(id: string, userId: string): Promise<INote | null> {
+    return Note.findOne({ ...ownedBy(id, userId), deletedAt: null }).exec();
   }
 
-  public async updateByIdAndUser(
+  public updateActive(
     id: string,
     userId: string,
     update: Record<string, unknown>,
   ): Promise<INote | null> {
     return Note.findOneAndUpdate(
-      {
-        _id: new mongoose.Types.ObjectId(id),
-        user: new mongoose.Types.ObjectId(userId),
-        deletedAt: null,
-      },
+      { ...ownedBy(id, userId), deletedAt: null },
       { $set: update },
       { returnDocument: "after", runValidators: true },
     ).exec();
   }
 
-  public async softDelete(id: string, userId: string): Promise<INote | null> {
-    return Note.findOneAndUpdate(
-      {
-        _id: new mongoose.Types.ObjectId(id),
-        user: new mongoose.Types.ObjectId(userId),
-        deletedAt: null,
-      },
-      { $set: { deletedAt: new Date() } },
-      { returnDocument: "after" },
-    ).exec();
+  public softDelete(id: string, userId: string): Promise<INote | null> {
+    return this.updateActive(id, userId, { deletedAt: new Date() });
   }
 
-  public async restore(id: string, userId: string): Promise<INote | null> {
+  public restore(id: string, userId: string): Promise<INote | null> {
     return Note.findOneAndUpdate(
-      {
-        _id: new mongoose.Types.ObjectId(id),
-        user: new mongoose.Types.ObjectId(userId),
-        deletedAt: { $ne: null },
-      },
+      { ...ownedBy(id, userId), deletedAt: { $ne: null } },
       { $set: { deletedAt: null } },
       { returnDocument: "after" },
     ).exec();
   }
 
   public async permanentlyDelete(id: string, userId: string): Promise<boolean> {
-    const result = await Note.deleteOne({
-      _id: new mongoose.Types.ObjectId(id),
-      user: new mongoose.Types.ObjectId(userId),
-    }).exec();
-
-    return result.deletedCount > 0;
+    const { deletedCount } = await Note.deleteOne(ownedBy(id, userId)).exec();
+    return deletedCount > 0;
   }
 }
 
