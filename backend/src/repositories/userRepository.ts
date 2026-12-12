@@ -1,40 +1,20 @@
 import { User, type IUser } from "../models/User.js";
 
 export class UserRepository {
-  public async findByEmail(email: string): Promise<IUser | null> {
-    try {
-      return await User.findOne({ email });
-    } catch (error: unknown) {
-      throw error instanceof Error ? error : new Error(String(error));
-    }
+  public findByEmail(email: string): Promise<IUser | null> {
+    return User.findOne({ email }).exec();
   }
 
-  public async findByEmailWithPassword(email: string): Promise<IUser | null> {
-    try {
-      return await User.findOne({ email }).select("+passwordHash");
-    } catch (error: unknown) {
-      throw error instanceof Error ? error : new Error(String(error));
-    }
+  public findByEmailWithPassword(email: string): Promise<IUser | null> {
+    return User.findOne({ email }).select("+passwordHash").exec();
   }
 
-  public async findById(id: string): Promise<IUser | null> {
-    try {
-      return await User.findById(id);
-    } catch (error: unknown) {
-      throw error instanceof Error ? error : new Error(String(error));
-    }
+  public findById(id: string): Promise<IUser | null> {
+    return User.findById(id).exec();
   }
 
-  public async create(userData: {
-    name: string;
-    email: string;
-    passwordHash: string;
-  }): Promise<IUser> {
-    try {
-      return await User.create(userData);
-    } catch (error: unknown) {
-      throw error instanceof Error ? error : new Error(String(error));
-    }
+  public create(data: Pick<IUser, "name" | "email" | "passwordHash">): Promise<IUser> {
+    return User.create(data);
   }
 }
 

@@ -10,11 +10,7 @@ const normalizeOrigin = (raw: string): string | null => {
   }
 };
 
-export const requireTrustedOrigin = (
-  req: Request,
-  _res: Response,
-  next: NextFunction,
-): void => {
+export const requireTrustedOrigin = (req: Request, _res: Response, next: NextFunction): void => {
   const allowedOrigin = normalizeOrigin(env.clientUrl);
   const fetchSite = req.headers["sec-fetch-site"];
 

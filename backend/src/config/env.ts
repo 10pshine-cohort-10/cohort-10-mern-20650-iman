@@ -36,13 +36,19 @@ const resolveJwtSecret = (): string => {
   return secret;
 };
 
+const resolveMongoUri = (): string => {
+  const uri = process.env.MONGODB_URI?.trim();
+  if (!uri) {
+    throw new Error("MONGODB_URI environment variable must be set.");
+  }
+  return uri;
+};
+
 export const env: EnvConfig = {
   nodeEnv,
   port: parseInt(process.env.PORT || "5000", 10),
   clientUrl: process.env.CLIENT_URL || "http://localhost:5173",
-  mongodbUri:
-    process.env.MONGODB_URI ||
-    "mongodb://admin:password123@localhost:27017/notes_db?authSource=admin",
+  mongodbUri: resolveMongoUri(),
   jwtSecret: resolveJwtSecret(),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "7d",
   logLevel: process.env.LOG_LEVEL || "info",
