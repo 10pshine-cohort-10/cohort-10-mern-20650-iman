@@ -3,7 +3,7 @@
 ## Rules
 
 1. **One task at a time.** Only the task marked `🟡 IN PROGRESS` is worked on.
-2. Every task has its **own branch** and ends with a **Pull Request into `develop`** on GitHub.
+2. Every task has its **own branch** and ends with a **Pull Request into `main`** of the upstream cohort repo (see T0 note).
 3. **The next task starts only when you say "go"** (or "go T<n>"). Until then it stays `⬜ LOCKED`.
 4. Make **several small commits** per task, not one big commit.
 5. Tests and TypeScript types are written **inside the same task** as the feature.
@@ -27,7 +27,7 @@ git commit -m "feat: short message"
 
 # finish a task
 git push -u origin feature/<branch-name>
-# then on GitHub: Open Pull Request  feature/<branch-name>  ->  develop
+# then on GitHub: Open Pull Request  feature/<branch-name>  ->  main (upstream)
 # review it, wait for CodeRabbit, click "Merge pull request"
 git checkout develop
 git pull origin develop
@@ -79,7 +79,8 @@ Commit prefixes: `feat` · `fix` · `test` · `docs` · `chore` · `refactor`
 - [x] `docker-compose.yml` with MongoDB (volume for data)
 - [ ] Verify Docker Desktop (WSL2) works: `docker compose up -d` then check Mongo is running
 - [x] ESLint + Prettier config at repo root with TypeScript support
-- [ ] Open your **first PR** `chore/project-setup` → `develop` (retarget from `main` to `develop` on GitHub; if organization repository settings require targeting `main`, document upstream base constraint) and merge it
+- [ ] Open your **first PR** `chore/project-setup` → `main` and merge it
+  - Upstream base constraint: the cohort repo (`10pshine-cohort-10/cohort-10-mern-20650-iman`) is reviewed and merged by the mentor on `main`, so every task PR targets `main` there. `develop` is only used as the working base on the fork.
 
 **Commits:** `chore: init repository and docs` · `chore: add gitignore and folder structure` · `chore: add docker compose for mongodb` · `chore: add eslint and prettier`
 **Done when:** `develop` exists on GitHub, Mongo container runs, first PR is merged.
