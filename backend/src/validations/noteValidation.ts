@@ -1,33 +1,29 @@
 import { z } from "zod";
 import { ALLOWED_NOTE_COLORS } from "../models/Note.js";
 
+const title = z
+  .string()
+  .trim()
+  .min(1, "Title cannot be empty")
+  .max(200, "Title cannot exceed 200 characters");
+const color = z.enum(ALLOWED_NOTE_COLORS);
+const tags = z.array(z.string().trim().min(1));
+
 export const createNoteSchema = z.object({
-  title: z
-    .string()
-    .trim()
-    .min(1, "Title cannot be empty")
-    .max(200, "Title cannot exceed 200 characters"),
-  content: z.string().optional().default(""),
-  pinned: z.boolean().optional().default(false),
-  color: z.enum(ALLOWED_NOTE_COLORS).optional().default("default"),
-  tags: z
-    .array(z.string().trim().min(1))
-    .optional()
-    .default([]),
+  title,
+  content: z.string().default(""),
+  pinned: z.boolean().default(false),
+  color: color.default("default"),
+  tags: tags.default([]),
 });
 
 export const updateNoteSchema = z
   .object({
-    title: z
-      .string()
-      .trim()
-      .min(1, "Title cannot be empty")
-      .max(200, "Title cannot exceed 200 characters")
-      .optional(),
+    title: title.optional(),
     content: z.string().optional(),
     pinned: z.boolean().optional(),
-    color: z.enum(ALLOWED_NOTE_COLORS).optional(),
-    tags: z.array(z.string().trim().min(1)).optional(),
+    color: color.optional(),
+    tags: tags.optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "At least one field must be provided for update",
@@ -35,10 +31,10 @@ export const updateNoteSchema = z
 
 export const noteFilterSchema = z.object({
   tag: z.string().trim().optional(),
-  color: z.enum(ALLOWED_NOTE_COLORS).optional(),
+  color: color.optional(),
   pinned: z
-    .string()
-    .transform((val) => val === "true")
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
     .optional(),
   search: z.string().trim().optional(),
 });

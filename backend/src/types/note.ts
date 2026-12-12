@@ -8,13 +8,7 @@ export interface CreateNoteDTO {
   tags?: string[];
 }
 
-export interface UpdateNoteDTO {
-  title?: string;
-  content?: string;
-  pinned?: boolean;
-  color?: NoteColor;
-  tags?: string[];
-}
+export type UpdateNoteDTO = Partial<CreateNoteDTO>;
 
 export interface NoteFilterQuery {
   tag?: string;
@@ -32,7 +26,7 @@ export interface NoteResponse {
   color: NoteColor;
   tags: string[];
   isShared: boolean;
-  shareToken?: string | null;
+  shareToken?: string;
   deletedAt: string | null;
   createdAt: string;
   updatedAt: string;
