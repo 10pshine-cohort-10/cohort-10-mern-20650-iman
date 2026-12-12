@@ -1,23 +1,36 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
+import closeMenuIcon from '../assets/figma/close-menu.svg';
+import gridIcon from '../assets/figma/grid-icon.svg';
+import logoutIcon from '../assets/figma/logout-icon.svg';
+import menuIcon from '../assets/figma/menu-icon.svg';
+import noteBrandDark from '../assets/figma/note-brand-dark.svg';
+import noteBrandLight from '../assets/figma/note-brand-light.svg';
+import profileNavIcon from '../assets/figma/profile-nav.svg';
+import trashNavIcon from '../assets/figma/trash-nav.svg';
 import { useAuth } from '../hooks/useAuth';
+import { useTheme } from '../hooks/useTheme';
 import ThemeToggle from './ThemeToggle';
 
 interface NavItem {
   label: string;
   to: string;
+  icon: string;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { label: 'Dashboard', to: '/' },
-  { label: 'Trash', to: '/trash' },
-  { label: 'Profile', to: '/profile' },
+  { label: 'Dashboard', to: '/', icon: gridIcon },
+  { label: 'Trash', to: '/trash', icon: trashNavIcon },
+  { label: 'Profile', to: '/profile', icon: profileNavIcon },
 ];
 
 const Navbar = (): React.JSX.Element => {
   const [menuOpen, setMenuOpen] = useState(false);
   const { user, logout } = useAuth();
+  const { theme } = useTheme();
   const navigate = useNavigate();
+
+  const isDark = theme === 'dark';
 
   const handleLogout = async (): Promise<void> => {
     setMenuOpen(false);
@@ -32,30 +45,39 @@ const Navbar = (): React.JSX.Element => {
 
   const navLinkClass = ({ isActive }: { isActive: boolean }): string =>
     [
-      'text-sm font-medium transition-colors',
+      'rounded-[8px] px-[13px] py-[8px] text-[13px] font-semibold leading-[19px] transition-colors',
       isActive
-        ? 'text-indigo-600 dark:text-indigo-400 font-semibold'
-        : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white',
+        ? 'bg-[#f1e4d3] text-[#805626] dark:bg-[#352b20] dark:text-[#d6b886]'
+        : 'text-[#5e5144] hover:bg-[#f1ebe1] hover:text-[#2c241b] dark:text-[#c3b9a8] dark:hover:bg-[#2a2620] dark:hover:text-[#f0e8db]',
     ].join(' ');
 
   return (
-    <header className="sticky top-0 z-40 border-b border-gray-200 bg-white/90 backdrop-blur-sm transition-colors dark:border-gray-800 dark:bg-gray-950/90">
-      <nav className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <Link
-          to="/"
-          className="text-lg font-bold tracking-tight text-indigo-600 dark:text-indigo-400"
-        >
-          📝 Notes
+    <header className="sticky top-0 z-40 border-b border-[#e6dcd0] bg-[#fffcf7] transition-colors dark:border-[#373229] dark:bg-[#1d1b18]">
+      <nav className="mx-auto flex h-16 max-w-[1280px] items-center gap-3 px-5 sm:h-[72px] sm:gap-[25px] sm:px-[60px]">
+        <Link to="/" className="flex shrink-0 items-center gap-[9px]">
+          <span className="flex items-center justify-center rounded-[8px] bg-[#d9b680] p-[6px] dark:bg-[#d6b886]">
+            <img
+              src={isDark ? noteBrandDark : noteBrandLight}
+              alt=""
+              width={19}
+              height={19}
+              className="block h-[19px] w-[19px]"
+            />
+          </span>
+          <span className="text-[21px] font-semibold leading-[28px] text-[#2c241b] dark:text-[#f0e8db]">
+            Notes
+          </span>
         </Link>
 
-        <ul className="hidden items-center gap-6 sm:flex">
-          {NAV_ITEMS.map((item) => (
-            <li key={item.to}>
-              <NavLink to={item.to} end={item.to === '/'} className={navLinkClass}>
-                {item.label}
-              </NavLink>
-            </li>
-          ))}
+        <ul className="hidden flex-1 items-center gap-1 sm:flex">
+          {user &&
+            NAV_ITEMS.map((item) => (
+              <li key={item.to}>
+                <NavLink to={item.to} end={item.to === '/'} className={navLinkClass}>
+                  {item.label}
+                </NavLink>
+              </li>
+            ))}
         </ul>
 
         <div className="hidden items-center gap-3 sm:flex">
@@ -64,14 +86,14 @@ const Navbar = (): React.JSX.Element => {
             <>
               <Link
                 to="/profile"
-                className="text-sm font-medium text-gray-700 hover:text-indigo-600 dark:text-gray-200 dark:hover:text-indigo-400"
+                className="text-[13px] font-medium leading-[19px] text-[#2c241b] hover:text-[#805626] dark:text-[#f0e8db] dark:hover:text-[#d6b886]"
               >
                 {user.name}
               </Link>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="cursor-pointer rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+                className="cursor-pointer rounded-[8px] border border-[#d9ccbb] px-3 py-2 text-[13px] font-semibold leading-[19px] text-[#5e5144] transition-colors hover:bg-[#f1ebe1] dark:border-[#413a30] dark:text-[#c3b9a8] dark:hover:bg-[#2a2620]"
               >
                 Logout
               </button>
@@ -80,13 +102,13 @@ const Navbar = (): React.JSX.Element => {
             <>
               <Link
                 to="/login"
-                className="text-sm font-medium text-gray-600 transition-colors hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
+                className="px-2 py-2 text-[13px] font-semibold leading-[19px] text-[#5e5144] transition-colors hover:text-[#2c241b] dark:text-[#c3b9a8] dark:hover:text-[#f0e8db]"
               >
                 Login
               </Link>
               <Link
                 to="/signup"
-                className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-indigo-700"
+                className="rounded-[8px] bg-[#d9b680] px-3 py-2 text-[13px] font-semibold leading-[19px] text-[#2b2015] transition-colors hover:opacity-90 dark:bg-[#d6b886] dark:text-[#241b11]"
               >
                 Sign up
               </Link>
@@ -94,81 +116,134 @@ const Navbar = (): React.JSX.Element => {
           )}
         </div>
 
-        <div className="flex items-center gap-2 sm:hidden">
-          <ThemeToggle />
+        <div className="ml-auto flex items-center gap-2 sm:hidden">
+          <ThemeToggle className="min-h-[44px] min-w-[44px]" />
           <button
             type="button"
             aria-label={menuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((prev) => !prev)}
-            className="flex flex-col items-center justify-center gap-1.5 p-2"
+            className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[8px] border border-[#d9ccbb] p-[9px] dark:border-[#413a30]"
           >
-            <span
-              className={`block h-0.5 w-5 bg-gray-700 transition-transform duration-200 dark:bg-gray-200 ${menuOpen ? 'translate-y-2 rotate-45' : ''}`}
-            />
-            <span
-              className={`block h-0.5 w-5 bg-gray-700 transition-opacity duration-200 dark:bg-gray-200 ${menuOpen ? 'opacity-0' : ''}`}
-            />
-            <span
-              className={`block h-0.5 w-5 bg-gray-700 transition-transform duration-200 dark:bg-gray-200 ${menuOpen ? '-translate-y-2 -rotate-45' : ''}`}
+            <img
+              src={menuIcon}
+              alt=""
+              width={18}
+              height={18}
+              className="block h-[18px] w-[18px] invert dark:invert-0"
             />
           </button>
         </div>
       </nav>
 
       {menuOpen && (
-        <div className="border-t border-gray-200 bg-white px-4 py-4 sm:hidden dark:border-gray-800 dark:bg-gray-950">
-          <ul className="flex flex-col gap-4">
-            {NAV_ITEMS.map((item) => (
-              <li key={item.to}>
-                <NavLink
-                  to={item.to}
-                  end={item.to === '/'}
-                  className={navLinkClass}
-                  onClick={() => setMenuOpen(false)}
-                >
-                  {item.label}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-4 flex flex-col gap-2 border-t border-gray-200 pt-4 dark:border-gray-800">
-            {user ? (
-              <>
-                <Link
-                  to="/profile"
-                  className="text-sm font-medium text-gray-700 dark:text-gray-200"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  Signed in as {user.name}
-                </Link>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="cursor-pointer rounded-md border border-gray-300 px-3 py-1.5 text-center text-sm font-medium text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
-                >
-                  Logout
-                </button>
-              </>
-            ) : (
-              <>
-                <Link
-                  to="/login"
-                  className="text-sm font-medium text-gray-600 dark:text-gray-300"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  Login
-                </Link>
-                <Link
-                  to="/signup"
-                  className="rounded-md bg-indigo-600 px-3 py-1.5 text-center text-sm font-medium text-white transition-colors hover:bg-indigo-700"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  Sign up
-                </Link>
-              </>
+        <div className="fixed inset-0 z-50 sm:hidden">
+          <button
+            type="button"
+            aria-label="Close navigation drawer"
+            onClick={() => setMenuOpen(false)}
+            className="absolute inset-0 bg-[#100f0c]/45"
+          />
+          <aside className="absolute top-0 right-0 flex h-full w-[310px] flex-col gap-[18px] border-l border-[#e6dcd0] bg-[#fffcf7] px-5 py-[22px] dark:border-[#373229] dark:bg-[#22201d]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[20px] font-semibold leading-[29px] text-[#2c241b] dark:text-[#f0e8db]">
+                Menu
+              </span>
+              <button
+                type="button"
+                aria-label="Close menu"
+                onClick={() => setMenuOpen(false)}
+                className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[8px] border border-[#d9ccbb] p-[9px] dark:border-[#413a30]"
+              >
+                <img
+                  src={closeMenuIcon}
+                  alt=""
+                  width={18}
+                  height={18}
+                  className="block h-[18px] w-[18px] invert dark:invert-0"
+                />
+              </button>
+            </div>
+
+            <div className="h-px w-full bg-[#e6dcd0] dark:bg-[#373229]" />
+
+            {user && (
+              <ul className="flex flex-col gap-1.5">
+                {NAV_ITEMS.map((item) => (
+                  <li key={item.to}>
+                    <NavLink
+                      to={item.to}
+                      end={item.to === '/'}
+                      onClick={() => setMenuOpen(false)}
+                      className={({ isActive }) =>
+                        [
+                          'flex items-center gap-2.5 rounded-[8px] p-3 text-[14px] font-semibold leading-[20px] transition-colors',
+                          isActive
+                            ? 'bg-[#f1e4d3] text-[#805626] dark:bg-[#352b20] dark:text-[#d6b886]'
+                            : 'text-[#2c241b] hover:bg-[#f1ebe1] dark:text-[#f0e8db] dark:hover:bg-[#2a2620]',
+                        ].join(' ')
+                      }
+                    >
+                      <img
+                        src={item.icon}
+                        alt=""
+                        width={19}
+                        height={19}
+                        className="block h-[19px] w-[19px] invert dark:invert-0"
+                      />
+                      <span>{item.label}</span>
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
             )}
-          </div>
+
+            <div className="h-px w-full bg-[#e6dcd0] dark:bg-[#373229]" />
+
+            <div className="flex flex-col gap-2.5">
+              {user ? (
+                <>
+                  <span className="text-[10px] font-semibold uppercase leading-[14px] tracking-wider text-[#6b5b4b] dark:text-[#aa9f8e]">
+                    Signed in as
+                  </span>
+                  <span className="text-[15px] font-semibold leading-[21px] text-[#2c241b] dark:text-[#f0e8db]">
+                    {user.name}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="inline-flex w-fit cursor-pointer items-center gap-[7px] rounded-[8px] border border-[#d9ccbb] px-3 py-[9px] text-[13px] font-semibold leading-[19px] text-[#5e5144] dark:border-[#413a30] dark:text-[#c3b9a8]"
+                  >
+                    <img
+                      src={logoutIcon}
+                      alt=""
+                      width={16}
+                      height={16}
+                      className="block h-[16px] w-[16px] invert dark:invert-0"
+                    />
+                    <span>Logout</span>
+                  </button>
+                </>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  <Link
+                    to="/login"
+                    onClick={() => setMenuOpen(false)}
+                    className="rounded-[8px] border border-[#d9ccbb] px-3 py-2 text-center text-[13px] font-semibold text-[#5e5144] dark:border-[#413a30] dark:text-[#c3b9a8]"
+                  >
+                    Login
+                  </Link>
+                  <Link
+                    to="/signup"
+                    onClick={() => setMenuOpen(false)}
+                    className="rounded-[8px] bg-[#d9b680] px-3 py-2 text-center text-[13px] font-semibold text-[#2b2015] dark:bg-[#d6b886] dark:text-[#241b11]"
+                  >
+                    Sign up
+                  </Link>
+                </div>
+              )}
+            </div>
+          </aside>
         </div>
       )}
     </header>
