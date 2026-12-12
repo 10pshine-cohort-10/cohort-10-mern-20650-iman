@@ -1,0 +1,40 @@
+import type { Request, Response, NextFunction } from "express";
+import { env } from "../config/env.js";
+import { AppError } from "../utils/AppError.js";
+
+const normalizeOrigin = (raw: string): string | null => {
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return null;
+  }
+};
+
+export const requireTrustedOrigin = (req: Request, _res: Response, next: NextFunction): void => {
+  const allowedOrigin = normalizeOrigin(env.clientUrl);
+  const fetchSite = req.headers["sec-fetch-site"];
+
+  if (fetchSite === "cross-site") {
+    throw new AppError("Cross-site request blocked", 403, "FORBIDDEN_ORIGIN");
+  }
+
+  const originHeader = req.headers.origin;
+  if (typeof originHeader === "string") {
+    const requestOrigin = normalizeOrigin(originHeader);
+    if (!allowedOrigin || requestOrigin !== allowedOrigin) {
+      throw new AppError("Untrusted request origin", 403, "FORBIDDEN_ORIGIN");
+    }
+    next();
+    return;
+  }
+
+  const refererHeader = req.headers.referer;
+  if (typeof refererHeader === "string") {
+    const refererOrigin = normalizeOrigin(refererHeader);
+    if (!allowedOrigin || refererOrigin !== allowedOrigin) {
+      throw new AppError("Untrusted request referer", 403, "FORBIDDEN_ORIGIN");
+    }
+  }
+
+  next();
+};

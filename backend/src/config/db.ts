@@ -2,59 +2,36 @@ import mongoose from "mongoose";
 import { env } from "./env.js";
 import { logger } from "../logger/index.js";
 
-// Connection lifecycle event listeners
-mongoose.connection.on("connected", () => {
-  logger.info("MongoDB connection established successfully");
-});
-
+mongoose.connection.on("connected", () => logger.info("MongoDB connected"));
+mongoose.connection.on("disconnected", () => logger.warn("MongoDB disconnected"));
 mongoose.connection.on("error", (err: Error) => {
   logger.error({ err }, `MongoDB connection error: ${err.message}`);
 });
 
-mongoose.connection.on("disconnected", () => {
-  logger.warn("MongoDB connection disconnected");
-});
+// Log only host and db name, never the credentials inside the URI
+const describeTarget = (uri: string): string => {
+  try {
+    const { host, pathname } = new URL(uri);
+    return `host=${host}, db=${pathname.slice(1) || "default"}`;
+  } catch {
+    return "configured MongoDB target";
+  }
+};
 
 export const connectDB = async (): Promise<void> => {
-  try {
-    logger.info(`Connecting to MongoDB at: ${env.mongodbUri.replace(/:([^:@]+)@/, ":****@")}`);
-    await mongoose.connect(env.mongodbUri, {
-      serverSelectionTimeoutMS: 5000,
-      autoIndex: true,
-    });
-  } catch (error: unknown) {
-    const err = error instanceof Error ? error : new Error(String(error));
-    logger.error({ err }, `Initial MongoDB connection failed: ${err.message}`);
-    // We log and rethrow so server startup can decide how to handle or proceed
-    throw err;
-  }
+  logger.info(`Connecting to MongoDB (${describeTarget(env.mongodbUri)})`);
+  await mongoose.connect(env.mongodbUri, { serverSelectionTimeoutMS: 5000, autoIndex: true });
 };
 
 export const disconnectDB = async (): Promise<void> => {
-  try {
-    if (mongoose.connection.readyState !== 0) {
-      await mongoose.disconnect();
-      logger.info("MongoDB disconnected gracefully");
-    }
-  } catch (error: unknown) {
-    const err = error instanceof Error ? error : new Error(String(error));
-    logger.error({ err }, `Error during MongoDB disconnect: ${err.message}`);
+  if (mongoose.connection.readyState !== mongoose.ConnectionStates.disconnected) {
+    await mongoose.disconnect();
   }
 };
 
-export type DatabaseStatus = "disconnected" | "connected" | "connecting" | "disconnecting";
+const STATES = ["disconnected", "connected", "connecting", "disconnecting"] as const;
 
-export const getDBStatus = (): { status: DatabaseStatus; readyState: number } => {
-  const states: Record<number, DatabaseStatus> = {
-    0: "disconnected",
-    1: "connected",
-    2: "connecting",
-    3: "disconnecting",
-  };
-
-  const state = mongoose.connection.readyState;
-  return {
-    status: states[state] || "disconnected",
-    readyState: state,
-  };
+export const getDBStatus = (): { status: (typeof STATES)[number]; readyState: number } => {
+  const readyState = mongoose.connection.readyState as number;
+  return { status: STATES[readyState] ?? "disconnected", readyState };
 };
