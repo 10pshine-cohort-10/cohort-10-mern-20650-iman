@@ -19,6 +19,23 @@ const nodeEnv: EnvConfig["nodeEnv"] =
     ? (rawNodeEnv as EnvConfig["nodeEnv"])
     : "production";
 
+const PLACEHOLDER_JWT_SECRETS = new Set([
+  "default_jwt_secret_change_me",
+  "change_me",
+  "changeme",
+  "your_jwt_secret",
+]);
+
+const resolveJwtSecret = (): string => {
+  const secret = process.env.JWT_SECRET?.trim();
+  if (!secret || PLACEHOLDER_JWT_SECRETS.has(secret.toLowerCase())) {
+    throw new Error(
+      "JWT_SECRET environment variable must be set to a secure, non-placeholder value.",
+    );
+  }
+  return secret;
+};
+
 export const env: EnvConfig = {
   nodeEnv,
   port: parseInt(process.env.PORT || "5000", 10),
@@ -26,7 +43,7 @@ export const env: EnvConfig = {
   mongodbUri:
     process.env.MONGODB_URI ||
     "mongodb://admin:password123@localhost:27017/notes_db?authSource=admin",
-  jwtSecret: process.env.JWT_SECRET || "default_jwt_secret_change_me",
+  jwtSecret: resolveJwtSecret(),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "7d",
   logLevel: process.env.LOG_LEVEL || "info",
 };

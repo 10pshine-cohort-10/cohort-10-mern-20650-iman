@@ -24,7 +24,25 @@ interface BodyParserError extends Error {
   statusCode?: number;
   body?: string;
   type?: string;
+  code?: string;
+  expose?: boolean;
 }
+
+const isDecompressionError = (error: BodyParserError): boolean => {
+  if (error.type === "encoding.unsupported") {
+    return true;
+  }
+  if (typeof error.code === "string" && error.code.startsWith("Z_")) {
+    return true;
+  }
+  const msg = error.message.toLowerCase();
+  return (
+    msg.includes("decompress") ||
+    msg.includes("content-encoding") ||
+    msg.includes("unsupported encoding") ||
+    msg.includes("incorrect header check")
+  );
+};
 
 const isBodyParserError = (error: unknown): error is BodyParserError => {
   if (typeof error !== "object" || error === null) {
@@ -32,7 +50,13 @@ const isBodyParserError = (error: unknown): error is BodyParserError => {
   }
   const candidate = error as Record<string, unknown>;
   const hasStatus = typeof candidate.status === "number" || typeof candidate.statusCode === "number";
-  return hasStatus && typeof candidate.type === "string";
+  if (hasStatus && typeof candidate.type === "string") {
+    return true;
+  }
+  if (error instanceof Error) {
+    return isDecompressionError(error as BodyParserError);
+  }
+  return false;
 };
 
 export const errorHandler: ErrorRequestHandler = (
@@ -54,12 +78,15 @@ export const errorHandler: ErrorRequestHandler = (
     message = err.message;
     details = err.details;
   }
-  // Body parser errors (malformed JSON or oversized body)
+  // Body parser & decompression errors
   else if (isBodyParserError(err)) {
     const parserStatus = err.status ?? err.statusCode ?? 400;
-    statusCode = parserStatus;
 
-    if (err.type === "entity.parse.failed" || parserStatus === 400) {
+    if (isDecompressionError(err)) {
+      statusCode = 400;
+      code = "INVALID_REQUEST_ENCODING";
+      message = "Request body could not be decompressed.";
+    } else if (err.type === "entity.parse.failed") {
       statusCode = 400;
       code = "INVALID_JSON";
       message = "Request body contains invalid JSON.";
@@ -67,9 +94,14 @@ export const errorHandler: ErrorRequestHandler = (
       statusCode = 413;
       code = "PAYLOAD_TOO_LARGE";
       message = "Request payload exceeds allowed limit.";
+    } else if (err.type === "parameters.exceeded" || parserStatus === 400) {
+      statusCode = 400;
+      code = "INVALID_REQUEST_BODY";
+      message = "Request body is invalid or exceeds allowed limits.";
     } else {
+      statusCode = parserStatus;
       code = "BAD_REQUEST";
-      message = err.message || "Invalid request.";
+      message = "Invalid request.";
     }
   }
   // Mongoose CastError (invalid ObjectId)

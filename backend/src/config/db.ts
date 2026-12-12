@@ -15,9 +15,19 @@ mongoose.connection.on("disconnected", () => {
   logger.warn("MongoDB connection disconnected");
 });
 
+const getMongoConnectionSummary = (uri: string): string => {
+  try {
+    const parsed = new URL(uri);
+    const dbName = parsed.pathname.replace(/^\//, "") || "default";
+    return `host=${parsed.host}, db=${dbName}`;
+  } catch {
+    return "configured MongoDB target";
+  }
+};
+
 export const connectDB = async (): Promise<void> => {
   try {
-    logger.info(`Connecting to MongoDB at: ${env.mongodbUri.replace(/:([^:@]+)@/, ":****@")}`);
+    logger.info(`Connecting to MongoDB (${getMongoConnectionSummary(env.mongodbUri)})`);
     await mongoose.connect(env.mongodbUri, {
       serverSelectionTimeoutMS: 5000,
       autoIndex: true,
