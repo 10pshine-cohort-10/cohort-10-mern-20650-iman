@@ -1,141 +1,134 @@
-import type { Request, Response, NextFunction, ErrorRequestHandler } from "express";
+import type { ErrorRequestHandler } from "express";
 import { AppError } from "../utils/AppError.js";
 import { logger } from "../logger/index.js";
 import { env } from "../config/env.js";
 
-interface MongooseCastError extends Error {
-  name: "CastError";
-  path: string;
-  value: unknown;
+interface ErrorResponse {
+  statusCode: number;
+  code: string;
+  message: string;
+  details?: unknown;
 }
 
-interface MongooseDuplicateKeyError extends Error {
-  code: 11000;
-  keyValue?: Record<string, unknown>;
-}
-
-interface MongooseValidationError extends Error {
-  name: "ValidationError";
-  errors: Record<string, { message: string; path: string }>;
-}
-
-interface BodyParserError extends Error {
-  status?: number;
-  statusCode?: number;
-  body?: string;
+// Shape of the errors thrown by express.json()/urlencoded() (http-errors)
+interface HttpError extends Error {
+  status: number;
   type?: string;
+  code?: string;
 }
 
-const isBodyParserError = (error: unknown): error is BodyParserError => {
-  if (typeof error !== "object" || error === null) {
-    return false;
-  }
-  const candidate = error as Record<string, unknown>;
-  const hasStatus = typeof candidate.status === "number" || typeof candidate.statusCode === "number";
-  return hasStatus && typeof candidate.type === "string";
+const isHttpError = (err: unknown): err is HttpError =>
+  err instanceof Error && typeof (err as Partial<HttpError>).status === "number";
+
+const BODY_PARSER_ERRORS: Record<string, ErrorResponse> = {
+  "entity.parse.failed": {
+    statusCode: 400,
+    code: "INVALID_JSON",
+    message: "Request body contains invalid JSON.",
+  },
+  "entity.too.large": {
+    statusCode: 413,
+    code: "PAYLOAD_TOO_LARGE",
+    message: "Request payload exceeds allowed limit.",
+  },
+  "encoding.unsupported": {
+    statusCode: 415,
+    code: "UNSUPPORTED_ENCODING",
+    message: "Unsupported content encoding.",
+  },
 };
 
-export const errorHandler: ErrorRequestHandler = (
-  err: Error | AppError,
-  req: Request,
-  res: Response,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  _next: NextFunction,
-): void => {
-  let statusCode = 500;
-  let code = "INTERNAL_SERVER_ERROR";
-  let message = "An unexpected error occurred. Please try again later.";
-  let details: unknown = undefined;
+const INTERNAL_ERROR: ErrorResponse = {
+  statusCode: 500,
+  code: "INTERNAL_SERVER_ERROR",
+  message: "An unexpected error occurred. Please try again later.",
+};
 
-  // Handle our custom AppError
+const resolveError = (err: Error): ErrorResponse => {
   if (err instanceof AppError) {
-    statusCode = err.statusCode;
-    code = err.code;
-    message = err.message;
-    details = err.details;
+    return {
+      statusCode: err.statusCode,
+      code: err.code,
+      message: err.message,
+      details: err.details,
+    };
   }
-  // Body parser errors (malformed JSON or oversized body)
-  else if (isBodyParserError(err)) {
-    const parserStatus = err.status ?? err.statusCode ?? 400;
-    statusCode = parserStatus;
 
-    if (err.type === "entity.parse.failed" || parserStatus === 400) {
-      statusCode = 400;
-      code = "INVALID_JSON";
-      message = "Request body contains invalid JSON.";
-    } else if (err.type === "entity.too.large" || parserStatus === 413) {
-      statusCode = 413;
-      code = "PAYLOAD_TOO_LARGE";
-      message = "Request payload exceeds allowed limit.";
-    } else {
-      code = "BAD_REQUEST";
-      message = err.message || "Invalid request.";
+  if (isHttpError(err) && err.status >= 400 && err.status < 500) {
+    if (err.type && BODY_PARSER_ERRORS[err.type]) return BODY_PARSER_ERRORS[err.type];
+    if (err.code?.startsWith("Z_")) {
+      return {
+        statusCode: 400,
+        code: "INVALID_REQUEST_ENCODING",
+        message: "Request body could not be decompressed.",
+      };
     }
-  }
-  // Mongoose CastError (invalid ObjectId)
-  else if (err.name === "CastError") {
-    const castErr = err as MongooseCastError;
-    statusCode = 400;
-    code = "INVALID_ID";
-    message = `Invalid value for field '${castErr.path}': ${String(castErr.value)}`;
-  }
-  // Mongoose duplicate key error (E11000)
-  else if ((err as unknown as MongooseDuplicateKeyError).code === 11000) {
-    const dupErr = err as unknown as MongooseDuplicateKeyError;
-    statusCode = 409;
-    code = "DUPLICATE_KEY";
-    const field = dupErr.keyValue ? Object.keys(dupErr.keyValue)[0] : "field";
-    message = `A record with this ${field} already exists.`;
-  }
-  // Mongoose ValidationError
-  else if (err.name === "ValidationError") {
-    const valErr = err as MongooseValidationError;
-    statusCode = 400;
-    code = "VALIDATION_ERROR";
-    const messages = Object.values(valErr.errors).map((e) => e.message);
-    message = `Validation failed: ${messages.join(", ")}`;
-    details = messages;
-  }
-  // JWT errors
-  else if (err.name === "JsonWebTokenError") {
-    statusCode = 401;
-    code = "INVALID_TOKEN";
-    message = "Invalid authentication token. Please log in again.";
-  } else if (err.name === "TokenExpiredError") {
-    statusCode = 401;
-    code = "TOKEN_EXPIRED";
-    message = "Authentication token expired. Please log in again.";
+    return { statusCode: err.status, code: "BAD_REQUEST", message: "Invalid request." };
   }
 
-  // Safe error logging (CWE-532): only log name, message, stack. Never log raw body.
+  switch (err.name) {
+    case "CastError": {
+      const { path, value } = err as Error & { path: string; value: unknown };
+      return {
+        statusCode: 400,
+        code: "INVALID_ID",
+        message: `Invalid value for field '${path}': ${String(value)}`,
+      };
+    }
+    case "ValidationError": {
+      const { errors } = err as Error & { errors: Record<string, { message: string }> };
+      const messages = Object.values(errors).map((e) => e.message);
+      return {
+        statusCode: 400,
+        code: "VALIDATION_ERROR",
+        message: `Validation failed: ${messages.join(", ")}`,
+        details: messages,
+      };
+    }
+    case "JsonWebTokenError":
+      return {
+        statusCode: 401,
+        code: "INVALID_TOKEN",
+        message: "Invalid authentication token. Please log in again.",
+      };
+    case "TokenExpiredError":
+      return {
+        statusCode: 401,
+        code: "TOKEN_EXPIRED",
+        message: "Authentication token expired. Please log in again.",
+      };
+  }
+
+  const { code: mongoCode, keyValue } = err as Error & {
+    code?: unknown;
+    keyValue?: Record<string, unknown>;
+  };
+  if (mongoCode === 11000) {
+    const field = keyValue ? Object.keys(keyValue)[0] : "field";
+    return {
+      statusCode: 409,
+      code: "DUPLICATE_KEY",
+      message: `A record with this ${field} already exists.`,
+    };
+  }
+
+  return INTERNAL_ERROR;
+};
+
+export const errorHandler: ErrorRequestHandler = (err: Error, req, res, _next) => {
+  const { statusCode, code, message, details } = resolveError(err);
+  const context = { method: req.method, url: req.originalUrl, requestId: req.id };
+
+  // Only name/message/stack are logged: the raw error can carry the request body
   if (statusCode >= 500) {
     logger.error(
-      {
-        err: {
-          name: err.name,
-          message: err.message,
-          stack: err.stack,
-        },
-        method: req.method,
-        url: req.originalUrl,
-        requestId: req.id,
-      },
-      `Unhandled Exception: ${err.message}`,
+      { ...context, err: { name: err.name, message: err.message, stack: err.stack } },
+      err.message,
     );
   } else {
-    logger.warn(
-      {
-        code,
-        message,
-        method: req.method,
-        url: req.originalUrl,
-        requestId: req.id,
-      },
-      `Operational Error [${statusCode}]: ${message}`,
-    );
+    logger.warn({ ...context, code }, message);
   }
 
-  // Response payload (stack trace exposed strictly in development mode)
   res.status(statusCode).json({
     success: false,
     error: {

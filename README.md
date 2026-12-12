@@ -61,7 +61,7 @@ HTTP Request
 - **Validation**: Zod
 - **Logging**: Pino & `pino-http` (structured JSON logging)
 - **Security**: Helmet, CORS, Cookie-Parser, Express-Rate-Limit
-- **Code Quality**: ESLint 9 (Flat Config), Prettier
+- **Code Quality**: ESLint 10 (Flat Config), Prettier
 
 ### Infrastructure
 - **Docker Compose**: Containerized MongoDB 7.0 with persistent data volumes and health checks
@@ -75,7 +75,7 @@ cohort-10-mern-20650-iman/
 ├── backend/
 │   ├── src/
 │   │   ├── config/
-│   │   │   ├── db.ts               # Mongoose connection & connection retry
+│   │   │   ├── db.ts               # Mongoose connection & status
 │   │   │   └── env.ts              # Validated environment configuration
 │   │   ├── controllers/
 │   │   │   ├── authController.ts   # Signup, login, logout, me handlers
@@ -84,6 +84,7 @@ cohort-10-mern-20650-iman/
 │   │   │   └── index.ts            # Pino logger instance
 │   │   ├── middleware/
 │   │   │   ├── auth.ts             # JWT httpOnly cookie verification
+│   │   │   ├── csrf.ts             # Trusted-origin check for mutations
 │   │   │   ├── errorHandler.ts     # Global exception & body parser mapper
 │   │   │   ├── notFound.ts         # 404 handler
 │   │   │   ├── rateLimiter.ts      # Rate limiter middleware
@@ -95,6 +96,9 @@ cohort-10-mern-20650-iman/
 │   │   ├── repositories/
 │   │   │   ├── noteRepository.ts   # Database operations for notes
 │   │   │   └── userRepository.ts   # Database operations for users
+│   │   ├── validations/
+│   │   │   ├── authValidation.ts   # Signup & login schemas
+│   │   │   └── noteValidation.ts   # Note body & filter schemas
 │   │   ├── routes/
 │   │   │   ├── authRoutes.ts       # /api/auth routes
 │   │   │   └── noteRoutes.ts       # /api/notes routes
@@ -107,10 +111,11 @@ cohort-10-mern-20650-iman/
 │   │   │   └── note.ts             # DTOs and filter interfaces
 │   │   ├── utils/
 │   │   │   ├── AppError.ts         # Standard operational error class
-│   │   │   └── asyncHandler.ts     # Async route wrapper
+│   │   │   ├── asyncHandler.ts     # Async route wrapper
+│   │   │   └── htmlToText.ts       # HTML to plain text for search
 │   │   ├── app.ts                  # Express application setup
-│   │   └── server.ts               # Server startup & graceful shutdown
-│   ├── eslint.config.js            # ESLint 9 configuration
+│   │   └── server.ts               # Startup, DB retry & graceful shutdown
+│   ├── eslint.config.js            # ESLint 10 configuration
 │   ├── package.json
 │   └── tsconfig.json
 ├── docker-compose.yml              # Local MongoDB 7.0 container setup
@@ -132,7 +137,7 @@ cohort-10-mern-20650-iman/
 |---|---|---|---|
 | `POST` | `/api/auth/signup` | Register user & issue httpOnly cookie | No (Rate Limited) |
 | `POST` | `/api/auth/login` | Login user & issue httpOnly cookie | No (Rate Limited) |
-| `POST` | `/api/auth/logout` | Clear auth cookie | Yes (Cookie) |
+| `POST` | `/api/auth/logout` | Clear auth cookie (works with a missing or expired cookie) | No |
 | `GET` | `/api/users/me` | Fetch currently logged-in user profile | Yes (Cookie) |
 
 ### 3. Notes CRUD & Trash (`/api/notes`)
@@ -147,6 +152,8 @@ cohort-10-mern-20650-iman/
 | `POST` | `/api/notes/:id/restore` | Restore note from trash | Yes (Cookie) |
 | `DELETE` | `/api/notes/:id/permanent` | Permanently remove note from database | Yes (Cookie) |
 
+State-changing requests (`POST`, `PUT`, `DELETE`) on auth and notes routes are rejected with `403 FORBIDDEN_ORIGIN` unless they come from `CLIENT_URL`.
+
 ---
 
 ## ⚙️ Getting Started Locally
@@ -156,7 +163,12 @@ cohort-10-mern-20650-iman/
 - Docker Desktop running (for local MongoDB)
 
 ### 1. Start MongoDB Container
-From the repository root:
+From the repository root, create a `.env` with the MongoDB root credentials (required, no default password):
+```env
+MONGO_ROOT_USER=admin
+MONGO_ROOT_PASSWORD=<choose_a_strong_password>
+```
+Then start the container:
 ```powershell
 docker compose up -d
 ```
@@ -176,7 +188,7 @@ Default `.env` configuration:
 NODE_ENV=development
 PORT=5000
 CLIENT_URL=http://localhost:5173
-MONGODB_URI=mongodb://admin:password123@localhost:27017/notes_db?authSource=admin
+MONGODB_URI=mongodb://admin:<your_mongo_password>@localhost:27017/notes_db?authSource=admin
 JWT_SECRET=supersecretjwtkeychangeinproduction1234567890
 JWT_EXPIRES_IN=7d
 LOG_LEVEL=info
@@ -198,7 +210,7 @@ Run quality checks inside `backend/`:
 # Type checking
 npm run typecheck
 
-# Linting (ESLint 9)
+# Linting (ESLint 10)
 npm run lint
 
 # Production build
