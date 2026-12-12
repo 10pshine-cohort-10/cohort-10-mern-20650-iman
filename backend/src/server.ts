@@ -1,81 +1,84 @@
-import type { Server } from "node:http";
+import { setTimeout as sleep } from "node:timers/promises";
 import app from "./app.js";
 import { env } from "./config/env.js";
 import { logger } from "./logger/index.js";
 import { connectDB, disconnectDB } from "./config/db.js";
 
-let server: Server;
+const SHUTDOWN_TIMEOUT_MS = 10_000;
+const MAX_RETRY_DELAY_MS = 30_000;
 
-const startServer = async (): Promise<void> => {
-  try {
-    // Attempt MongoDB connection
+let isShuttingDown = false;
+let exitCode = 0;
+
+// Keep retrying in the background with exponential backoff so the API (and /api/health)
+// stays up while MongoDB is starting or temporarily unreachable.
+const connectWithRetry = async (): Promise<void> => {
+  for (let attempt = 1, delay = 1000; !isShuttingDown; attempt++) {
     try {
       await connectDB();
-    } catch (dbError: unknown) {
-      const err = dbError instanceof Error ? dbError : new Error(String(dbError));
-      logger.warn(
-        `MongoDB could not connect immediately: ${err.message}. Server will continue running and health check will report DB status.`,
-      );
+      return;
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      const log = attempt <= 5 ? logger.warn.bind(logger) : logger.error.bind(logger);
+      log(`MongoDB connection attempt ${attempt} failed: ${message}. Retrying in ${delay}ms`);
+      await sleep(delay);
+      delay = Math.min(delay * 2, MAX_RETRY_DELAY_MS);
     }
-
-    server = app.listen(env.port, () => {
-      logger.info(
-        `🚀 Server started on port ${env.port} in [${env.nodeEnv}] mode. Health check at http://localhost:${env.port}/api/health`,
-      );
-    });
-  } catch (error: unknown) {
-    const err = error instanceof Error ? error : new Error(String(error));
-    logger.fatal({ err }, `Failed to start server: ${err.message}`);
-    process.exit(1);
   }
 };
 
-void startServer();
+const shutdown = (trigger: string, code: number): void => {
+  if (code !== 0) exitCode = code;
+  if (isShuttingDown) return;
+  isShuttingDown = true;
 
-// Process-level uncaught exception handler
-process.on("uncaughtException", async (err: Error) => {
-  logger.fatal({ err }, `Uncaught Exception thrown: ${err.message}. Shutting down...`);
-  await disconnectDB();
-  process.exit(1);
-});
+  logger.info(`Shutting down (${trigger})`);
 
-// Process-level unhandled promise rejection handler
-process.on("unhandledRejection", async (reason: unknown) => {
-  logger.fatal(
-    { reason },
-    `Unhandled Promise Rejection: ${reason instanceof Error ? reason.message : String(reason)}. Shutting down...`,
-  );
-  if (server) {
-    server.close(async () => {
-      await disconnectDB();
-      process.exit(1);
-    });
-  } else {
-    await disconnectDB();
-    process.exit(1);
-  }
-});
-
-// Graceful shutdown on termination signals
-const handleGracefulShutdown = async (signal: string): Promise<void> => {
-  logger.info(`Received ${signal}. Gracefully closing HTTP server and database connection...`);
-  if (server) {
-    server.close(async () => {
-      logger.info("HTTP server closed.");
-      await disconnectDB();
-      process.exit(0);
-    });
-  } else {
-    await disconnectDB();
-    process.exit(0);
-  }
-
-  // Force shutdown if connections do not close in time
+  // Don't wait forever on open connections
   setTimeout(() => {
-    logger.error("Could not close connections in time, forcefully shutting down");
-    process.exit(1);
-  }, 10000);
+    logger.error("Shutdown timed out, forcing exit");
+    process.exit(exitCode || 1);
+  }, SHUTDOWN_TIMEOUT_MS).unref();
+
+  const closeDatabase = async (): Promise<void> => {
+    try {
+      await disconnectDB();
+    } catch (err: unknown) {
+      logger.error({ err }, "Error while disconnecting from MongoDB");
+    } finally {
+      process.exit(exitCode);
+    }
+  };
+
+  server.close((err?: Error) => {
+    if (err) {
+      logger.error({ err }, "Error while closing HTTP server");
+      exitCode = 1;
+    }
+    void closeDatabase();
+  });
 };
 
-process.on("SIGTERM", () => void handleGracefulShutdown("SIGTERM"));
-process.on("SIGINT", () => void handleGracefulShutdown("SIGINT"));
+process.on("uncaughtException", (err: Error) => {
+  logger.fatal({ err }, `Uncaught exception: ${err.message}`);
+  shutdown("uncaughtException", 1);
+});
+
+process.on("unhandledRejection", (reason: unknown) => {
+  logger.fatal({ reason }, "Unhandled promise rejection");
+  shutdown("unhandledRejection", 1);
+});
+
+process.on("SIGTERM", () => shutdown("SIGTERM", 0));
+process.on("SIGINT", () => shutdown("SIGINT", 0));
+
+const server = app.listen(env.port, (err?: Error) => {
+  if (err) {
+    logger.fatal({ err }, `Failed to bind port ${env.port}`);
+    shutdown("listenError", 1);
+    return;
+  }
+  logger.info(`Server listening on port ${env.port} [${env.nodeEnv}]`);
+});
+
+void connectWithRetry();

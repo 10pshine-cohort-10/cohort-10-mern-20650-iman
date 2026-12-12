@@ -1,15 +1,17 @@
-version: '3.8'
-
 services:
   mongodb:
     image: mongo:7.0
     container_name: notes-mongodb
     restart: unless-stopped
     ports:
-      - '27017:27017'
+      # Bind to localhost only to prevent external network exposure (CWE-668)
+      - '127.0.0.1:27017:27017'
     environment:
-      MONGO_INITDB_ROOT_USERNAME: admin
-      MONGO_INITDB_ROOT_PASSWORD: password123
+      # Credentials come from the root .env (no committed fallback for the password).
+      # Changing them does not update an existing mongo-data volume; rotate the root
+      # password inside the container or recreate the volume.
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD must be set in .env}
       MONGO_INITDB_DATABASE: notes_db
     volumes:
       - mongo-data:/data/db

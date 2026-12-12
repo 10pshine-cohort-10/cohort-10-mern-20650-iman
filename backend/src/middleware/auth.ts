@@ -1,68 +1,66 @@
-import type { Request, Response, NextFunction } from "express";
-import type { CookieOptions } from "express";
+import type { Request, Response, NextFunction, CookieOptions } from "express";
 import { authService } from "../services/authService.js";
 import { env } from "../config/env.js";
 import { AppError } from "../utils/AppError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 
-export const getCookieOptions = (): CookieOptions => {
+const COOKIE_NAME = "token";
+const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+const baseCookieOptions = (): CookieOptions => {
   const isProduction = env.nodeEnv === "production";
   return {
     httpOnly: true,
     secure: isProduction,
     sameSite: isProduction ? "none" : "lax",
-    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     path: "/",
   };
 };
 
 export const setAuthCookie = (res: Response, token: string): void => {
-  res.cookie("token", token, getCookieOptions());
+  res.cookie(COOKIE_NAME, token, { ...baseCookieOptions(), maxAge: SEVEN_DAYS_MS });
 };
 
 export const clearAuthCookie = (res: Response): void => {
-  res.clearCookie("token", {
-    httpOnly: true,
-    secure: env.nodeEnv === "production",
-    sameSite: env.nodeEnv === "production" ? "none" : "lax",
-    path: "/",
-  });
+  res.clearCookie(COOKIE_NAME, baseCookieOptions());
 };
 
-export const protect = asyncHandler(
-  async (req: Request, _res: Response, next: NextFunction): Promise<void> => {
-    let token: string | undefined;
+const extractToken = (req: Request): string | undefined => {
+  const cookieToken: unknown = req.cookies?.[COOKIE_NAME];
+  if (typeof cookieToken === "string" && cookieToken) return cookieToken;
 
-    // 1. Check httpOnly cookie first
-    if (req.cookies && req.cookies.token) {
-      token = req.cookies.token as string;
+  const header = req.headers.authorization;
+  return header?.startsWith("Bearer ") ? header.slice(7) : undefined;
+};
+
+export const protect = asyncHandler(async (req: Request, _res: Response, next: NextFunction) => {
+  const token = extractToken(req);
+  if (!token) {
+    throw new AppError("You are not logged in. Please log in to get access.", 401, "UNAUTHORIZED");
+  }
+
+  let userId: string;
+  try {
+    userId = authService.verifyToken(token).id;
+  } catch {
+    throw new AppError("Invalid or expired session. Please log in again.", 401, "INVALID_TOKEN");
+  }
+
+  req.user = await authService.getCurrentUser(userId);
+  next();
+});
+
+// Like protect, but never rejects: logout must still clear a stale or invalid cookie.
+export const optionalAuth = asyncHandler(
+  async (req: Request, _res: Response, next: NextFunction) => {
+    const token = extractToken(req);
+    if (token) {
+      try {
+        req.user = await authService.getCurrentUser(authService.verifyToken(token).id);
+      } catch {
+        req.user = undefined;
+      }
     }
-    // 2. Fallback to Authorization Bearer header
-    else if (req.headers.authorization && req.headers.authorization.startsWith("Bearer ")) {
-      token = req.headers.authorization.split(" ")[1];
-    }
-
-    if (!token) {
-      throw new AppError(
-        "You are not logged in. Please log in to get access.",
-        401,
-        "UNAUTHORIZED",
-      );
-    }
-
-    // 3. Verify JWT signature
-    let decoded;
-    try {
-      decoded = authService.verifyToken(token);
-    } catch {
-      throw new AppError("Invalid or expired session. Please log in again.", 401, "INVALID_TOKEN");
-    }
-
-    // 4. Verify user still exists
-    const currentUser = await authService.getCurrentUser(decoded.id);
-
-    // 5. Grant access: attach user to request
-    req.user = currentUser;
     next();
   },
 );
