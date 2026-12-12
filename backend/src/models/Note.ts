@@ -25,7 +25,7 @@ export interface INote extends Document {
   pinned: boolean;
   color: NoteColor;
   tags: string[];
-  shareToken?: string | null;
+  shareToken?: string;
   isShared: boolean;
   deletedAt: Date | null;
   createdAt: Date;
@@ -38,7 +38,6 @@ const noteSchema = new Schema<INote>(
       type: Schema.Types.ObjectId,
       ref: "User",
       required: [true, "Note must belong to a user"],
-      index: true,
     },
     title: {
       type: String,
@@ -69,12 +68,10 @@ const noteSchema = new Schema<INote>(
     tags: {
       type: [String],
       default: [],
-      set: (tags: string[]) =>
-        tags.map((t) => t.trim().toLowerCase()).filter((t) => t.length > 0),
+      set: (tags: string[]) => tags.map((t) => t.trim().toLowerCase()).filter((t) => t.length > 0),
     },
     shareToken: {
       type: String,
-      default: null,
     },
     isShared: {
       type: Boolean,
@@ -96,25 +93,16 @@ const noteSchema = new Schema<INote>(
   },
 );
 
-// 1. Dashboard listing index: user, active/trash, pinned first, then newest updated
+// Dashboard list: active notes per user, pinned first, newest first
 noteSchema.index({ user: 1, deletedAt: 1, pinned: -1, updatedAt: -1 });
-
-// 2. Tag filter index
 noteSchema.index({ user: 1, tags: 1 });
-
-// 3. Full-text search index across title and plain text content
 noteSchema.index({ title: "text", plainText: "text" });
-
-// 4. Unique partial index for public share tokens (excludes null and non-string values)
+// Only notes that actually have a token take part in the unique constraint
 noteSchema.index(
   { shareToken: 1 },
-  {
-    unique: true,
-    partialFilterExpression: { shareToken: { $type: "string" } },
-  },
+  { unique: true, partialFilterExpression: { shareToken: { $type: "string" } } },
 );
-
-// 5. 30-day TTL index for soft-deleted notes: automatically permanently purged by Mongo after 30 days
-noteSchema.index({ deletedAt: 1 }, { expireAfterSeconds: 2592000 });
+// Trashed notes are purged by MongoDB 30 days after deletedAt
+noteSchema.index({ deletedAt: 1 }, { expireAfterSeconds: 30 * 24 * 60 * 60 });
 
 export const Note: Model<INote> = mongoose.model<INote>("Note", noteSchema);
