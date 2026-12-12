@@ -9,8 +9,10 @@ export const logger = pino({
     paths: [
       "req.headers.cookie",
       "req.headers.authorization",
+      'res.headers["set-cookie"]',
       "headers.cookie",
       "headers.authorization",
+      'headers["set-cookie"]',
       "password",
       "*.password",
       "passwordHash",

@@ -6,65 +6,31 @@ import { logger } from "../logger/index.js";
 import type { SignupDTO, LoginDTO } from "../validations/authValidation.js";
 
 export class AuthController {
-  private service: AuthService;
+  constructor(private readonly service: AuthService = authService) {}
 
-  constructor(service: AuthService = authService) {
-    this.service = service;
-  }
-
-  public signup = asyncHandler(async (req: Request, res: Response): Promise<void> => {
-    const signupData = req.body as SignupDTO;
-    const { user, token } = await this.service.signup(signupData);
-
+  public signup = asyncHandler(async (req: Request, res: Response) => {
+    const { user, token } = await this.service.signup(req.body as SignupDTO);
     setAuthCookie(res, token);
-
-    res.status(201).json({
-      success: true,
-      message: "Account created successfully",
-      data: {
-        user,
-      },
-    });
+    res
+      .status(201)
+      .json({ success: true, message: "Account created successfully", data: { user } });
   });
 
-  public login = asyncHandler(async (req: Request, res: Response): Promise<void> => {
-    const loginData = req.body as LoginDTO;
-    const { user, token } = await this.service.login(loginData);
-
+  public login = asyncHandler(async (req: Request, res: Response) => {
+    const { user, token } = await this.service.login(req.body as LoginDTO);
     setAuthCookie(res, token);
-
-    res.status(200).json({
-      success: true,
-      message: "Logged in successfully",
-      data: {
-        user,
-      },
-    });
+    res.json({ success: true, message: "Logged in successfully", data: { user } });
   });
 
-  public logout = asyncHandler(async (req: Request, res: Response): Promise<void> => {
-    const userId = req.user?.id;
-    const email = req.user?.email;
-
+  public logout = (req: Request, res: Response): void => {
     clearAuthCookie(res);
+    logger.info({ userId: req.user?.id, event: "user.logout" }, "User logged out");
+    res.json({ success: true, message: "Logged out successfully" });
+  };
 
-    logger.info({ userId, email, event: "user.logout" }, `User logged out: ${email || "unknown"}`);
-
-    res.status(200).json({
-      success: true,
-      message: "Logged out successfully",
-    });
-  });
-
-  public getMe = asyncHandler(async (req: Request, res: Response): Promise<void> => {
-    // req.user is populated by protect middleware
-    res.status(200).json({
-      success: true,
-      data: {
-        user: req.user,
-      },
-    });
-  });
+  public getMe = (req: Request, res: Response): void => {
+    res.json({ success: true, data: { user: req.user } });
+  };
 }
 
 export const authController = new AuthController();
