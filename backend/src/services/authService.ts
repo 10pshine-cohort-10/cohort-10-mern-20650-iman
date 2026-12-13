@@ -19,6 +19,13 @@ const toAuthUser = (user: IUser): AuthenticatedUser => ({
   email: user.email,
 });
 
+const JWT_ALGORITHM = "HS256";
+const BCRYPT_ROUNDS = 12;
+
+// Compared against when the email is unknown, so a login costs one bcrypt check either way
+// and response time does not reveal whether an account exists.
+const DUMMY_PASSWORD_HASH = bcryptjs.hashSync("no-such-user", BCRYPT_ROUNDS);
+
 const invalidCredentials = (): AppError =>
   new AppError("Invalid email or password", 401, "INVALID_CREDENTIALS");
 
@@ -27,12 +34,17 @@ export class AuthService {
 
   public signToken(userId: string): string {
     return jwt.sign({ id: userId }, env.jwtSecret, {
+      algorithm: JWT_ALGORITHM,
       expiresIn: env.jwtExpiresIn,
     } as jwt.SignOptions);
   }
 
   public verifyToken(token: string): JwtPayload {
-    return jwt.verify(token, env.jwtSecret) as JwtPayload;
+    const payload = jwt.verify(token, env.jwtSecret, { algorithms: [JWT_ALGORITHM] });
+    if (typeof payload === "string" || typeof payload.id !== "string") {
+      throw new jwt.JsonWebTokenError("Invalid token payload");
+    }
+    return payload as JwtPayload;
   }
 
   public async signup(dto: SignupDTO): Promise<AuthResult> {
@@ -40,7 +52,7 @@ export class AuthService {
       throw new AppError("A user with this email already exists", 409, "USER_ALREADY_EXISTS");
     }
 
-    const passwordHash = await bcryptjs.hash(dto.password, 12);
+    const passwordHash = await bcryptjs.hash(dto.password, BCRYPT_ROUNDS);
     const user = await this.userRepo.create({ name: dto.name, email: dto.email, passwordHash });
 
     const authUser = toAuthUser(user);
@@ -50,7 +62,10 @@ export class AuthService {
 
   public async login(dto: LoginDTO): Promise<AuthResult> {
     const user = await this.userRepo.findByEmailWithPassword(dto.email);
-    const passwordMatches = user ? await bcryptjs.compare(dto.password, user.passwordHash) : false;
+    const passwordMatches = await bcryptjs.compare(
+      dto.password,
+      user?.passwordHash ?? DUMMY_PASSWORD_HASH,
+    );
 
     if (!user || !passwordMatches) {
       logger.warn({ email: dto.email, event: "user.login_failed" }, "Failed login attempt");

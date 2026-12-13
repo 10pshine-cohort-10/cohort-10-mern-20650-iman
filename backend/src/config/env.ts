@@ -36,6 +36,14 @@ const resolveJwtSecret = (): string => {
   return secret;
 };
 
+const parsePort = (raw = "5000"): number => {
+  const port = Number(raw);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`PORT must be an integer between 1 and 65535, got "${raw}".`);
+  }
+  return port;
+};
+
 const resolveMongoUri = (): string => {
   const uri = process.env.MONGODB_URI?.trim();
   if (!uri) {
@@ -46,7 +54,7 @@ const resolveMongoUri = (): string => {
 
 export const env: EnvConfig = {
   nodeEnv,
-  port: parseInt(process.env.PORT || "5000", 10),
+  port: parsePort(process.env.PORT),
   clientUrl: process.env.CLIENT_URL || "http://localhost:5173",
   mongodbUri: resolveMongoUri(),
   jwtSecret: resolveJwtSecret(),
