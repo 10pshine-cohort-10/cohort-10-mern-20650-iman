@@ -16,9 +16,14 @@ Status legend: `⬜ LOCKED` · `🟡 IN PROGRESS` · `✅ DONE` · `⏭ SKIPPED`
 ## Git workflow (Windows PowerShell, use for every task)
 
 ```powershell
-# start a task
+# one-time: track the cohort repo
+git remote add upstream https://github.com/10pshine-cohort-10/cohort-10-mern-20650-iman.git
+
+# start a task: bring develop up to date with upstream main first
+git fetch upstream
 git checkout develop
-git pull origin develop
+git merge upstream/main
+git push origin develop
 git checkout -b feature/<branch-name>
 
 # while working (small commits)
@@ -27,10 +32,12 @@ git commit -m "feat: short message"
 
 # finish a task
 git push -u origin feature/<branch-name>
-# then on GitHub: Open Pull Request  feature/<branch-name>  ->  main (upstream)
-# review it, wait for CodeRabbit, click "Merge pull request"
+# then on GitHub: open a PR from your fork's feature/<branch-name> into upstream main
+# wait for CodeRabbit and the mentor's merge, then sync again
+git fetch upstream
 git checkout develop
-git pull origin develop
+git merge upstream/main
+git push origin develop
 git branch -d feature/<branch-name>
 ```
 
@@ -77,6 +84,7 @@ Commit prefixes: `feat` · `fix` · `test` · `docs` · `chore` · `refactor`
 - [x] Create folders `backend/` and `frontend/`
 - [x] Root `.gitignore`: `node_modules`, `.env`, `logs`, `coverage`, `dist`, `build`
 - [x] `docker-compose.yml` with MongoDB (volume for data)
+- [ ] Create the root `.env` (already git-ignored) with `MONGO_ROOT_USER=admin` and a password you choose in `MONGO_ROOT_PASSWORD`; `docker compose` refuses to start without it
 - [ ] Verify Docker Desktop (WSL2) works: `docker compose up -d` then check Mongo is running
 - [x] ESLint + Prettier config at repo root with TypeScript support
 - [ ] Open your **first PR** `chore/project-setup` → `main` and merge it
