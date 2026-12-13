@@ -13,11 +13,11 @@ import authRoutes from "./routes/authRoutes.js";
 
 const app: Application = express();
 
+// First, so preflight requests and rejected bodies still get a request id and a log line
+app.use(requestLogger);
+
 app.use(helmet());
 app.use(cors({ origin: env.clientUrl, credentials: true }));
-
-// Before the body parsers so that rejected bodies still get a request id and a log line
-app.use(requestLogger);
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
