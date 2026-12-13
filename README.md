@@ -189,7 +189,7 @@ NODE_ENV=development
 PORT=5000
 CLIENT_URL=http://localhost:5173
 MONGODB_URI=mongodb://admin:<your_mongo_password>@localhost:27017/notes_db?authSource=admin
-JWT_SECRET=supersecretjwtkeychangeinproduction1234567890
+JWT_SECRET=<your_own_random_secret>
 JWT_EXPIRES_IN=7d
 LOG_LEVEL=info
 ```
