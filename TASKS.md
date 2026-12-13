@@ -52,7 +52,7 @@ Commit prefixes: `feat` · `fix` · `test` · `docs` · `chore` · `refactor`
 | T0 | Repo, Docker & project setup | `chore/project-setup` | 🟡 IN PROGRESS (PR #1 open) |
 | T1 | Backend skeleton + Pino logger (TS) | `feature/backend-skeleton-logging` | ✅ DONE |
 | T2 | Global exception handling (TS) | `feature/global-error-handling` | ✅ DONE |
-| T3 | MongoDB connection + models (TS) | `feature/mongodb-models` | 🟡 IN PROGRESS (next up) |
+| T3 | MongoDB connection + models (TS) | `feature/mongodb-models` | ⬜ LOCKED (next after T0) |
 | T4 | Auth backend (httpOnly cookie) | `feature/auth-backend` | ⬜ LOCKED |
 | T5 | Notes CRUD + soft delete backend | `feature/notes-crud-backend` | ⬜ LOCKED |
 | T6 | Backend unit tests (Mocha/Chai/TS) | `test/backend-unit-tests` | ⬜ LOCKED |
@@ -385,10 +385,10 @@ Commit prefixes: `feat` · `fix` · `test` · `docs` · `chore` · `refactor`
 
 - [ ] README: overview, features, setup on Windows, env vars, scripts, API table, screenshots
 - [ ] How to run tests and SonarQube
-- [ ] Open a PR `docs/readme-and-release` → `develop` and merge it
-- [ ] Open a PR `develop` → `main` and merge it
-- [ ] Tag `v1.0.0` on the resulting main commit
-- [ ] Open the final submission PR to the upstream repository, then notify the supervisor
+- [ ] Open a PR `docs/readme-and-release` → upstream `main` and wait for the mentor to merge it
+- [ ] Sync the fork: `git fetch upstream`, merge `upstream/main` into `develop`, push `develop`
+- [ ] Tag `v1.0.0` on the merged upstream `main` commit and push the tag
+- [ ] Notify the supervisor
 
 **Commits:** `docs: readme` · `docs: api reference` · `chore: release v1.0.0`
 **Done when:** a new person can clone, follow the README, and run the app.

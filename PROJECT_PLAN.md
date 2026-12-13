@@ -1,7 +1,7 @@
 # Notes App (MERN with TypeScript: MongoDB + Express + React + Node) — Project Plan
 
 > Status: **all questions answered.** Decisions are locked in Section 2 (updated to TypeScript for CodeRabbit compliance).
-> Next step: open `TASKS.md` and say **"go"** to start T0.
+> Current task: **T0** (PR #1 open against upstream `main`). Once it is merged, say **"go"** in `TASKS.md` to start T3.
 
 ---
 
@@ -272,7 +272,7 @@ Dark mode: toggle in navbar/profile, saved in localStorage, defaults to the OS p
 
 **SonarQube:** run SonarQube Community in Docker (give Docker Desktop at least 4 GB RAM; with WSL2 you may need `vm.max_map_count` raised). Scanner via `sonar-scanner` or the scanner Docker image. Feed it LCOV from both Mocha (c8) and Jest.
 
-**Git:** `main` (stable / tracks upstream) ← `develop` (integration) ← `feature/*`. Feature branches opened via PR. Conventional commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`, `refactor:`). Several small commits per task.
+**Git:** every task PR goes from a fork `feature/*` branch into upstream `main`, where the mentor reviews and merges it. The fork's `develop` is only a working base, synced from upstream `main` before each new task branch. Conventional commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`, `refactor:`). Several small commits per task.
 
 **CodeRabbit Compliance:**
 - All variables, function parameters, and return types strictly typed (avoids `Flag missing TypeScript types as HIGH`).
