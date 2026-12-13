@@ -45,6 +45,7 @@ const shutdown = (trigger: string, code: number): void => {
       await disconnectDB();
     } catch (err: unknown) {
       logger.error({ err }, "Error while disconnecting from MongoDB");
+      exitCode ||= 1;
     } finally {
       process.exit(exitCode);
     }
