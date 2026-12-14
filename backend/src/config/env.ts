@@ -44,7 +44,15 @@ const parsePort = (raw = "5000"): number => {
   return port;
 };
 
-const resolveMongoUri = (): string => {
+const parseJwtExpiresIn = (raw = "7d"): string => {
+  const value = raw.trim();
+  if (!/^[1-9]\d*[smhdwy]$/.test(value)) {
+    throw new Error(`JWT_EXPIRES_IN must be a duration like 15m, 12h or 7d, got "${raw}".`);
+  }
+  return value;
+};
+
+const resolveMongoUri =(): string => {
   const uri = process.env.MONGODB_URI?.trim();
   if (!uri) {
     throw new Error("MONGODB_URI environment variable must be set.");
@@ -58,6 +66,6 @@ export const env: EnvConfig = {
   clientUrl: process.env.CLIENT_URL || "http://localhost:5173",
   mongodbUri: resolveMongoUri(),
   jwtSecret: resolveJwtSecret(),
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN || "7d",
+  jwtExpiresIn: parseJwtExpiresIn(process.env.JWT_EXPIRES_IN || undefined),
   logLevel: process.env.LOG_LEVEL || "info",
 };
