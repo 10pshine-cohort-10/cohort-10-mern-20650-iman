@@ -46,7 +46,7 @@ const parsePort = (raw = "5000"): number => {
 
 const parseJwtExpiresIn = (raw = "7d"): string => {
   const value = raw.trim();
-  if (!/^[1-9]\d{0,5}[smhdwy]$/.test(value)) {
+  if (value.length > 100 || !/^[1-9]\d*[smhdwy]$/.test(value)) {
     throw new Error(`JWT_EXPIRES_IN must be a duration like 15m, 12h or 7d, got "${raw}".`);
   }
   return value;
