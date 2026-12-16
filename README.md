@@ -152,7 +152,7 @@ cohort-10-mern-20650-iman/
 | `POST` | `/api/notes/:id/restore` | Restore note from trash | Yes (Cookie) |
 | `DELETE` | `/api/notes/:id/permanent` | Permanently remove note from database | Yes (Cookie) |
 
-State-changing requests (`POST`, `PUT`, `DELETE`) on auth and notes routes are rejected with `403 FORBIDDEN_ORIGIN` unless they come from `CLIENT_URL`.
+State-changing requests (`POST`, `PUT`, `DELETE`) on auth and notes routes are rejected with `403 FORBIDDEN_ORIGIN` if their `Origin` or `Referer` is not `CLIENT_URL`. Requests that send the auth cookie must include one of those headers, so add `Origin: http://localhost:5173` when testing with Postman or curl. Requests without the cookie, such as those using a Bearer token, may leave both out.
 
 ---
 
@@ -172,13 +172,6 @@ MONGO_APP_PASSWORD=<choose_another_strong_password>
 ```
 The backend signs in as `MONGO_APP_USER`, which can only access `notes_db`.
 
-These values only apply when the `mongo-data` volume is first created. If you already have a volume, open a root shell with `docker exec -it notes-mongodb mongosh -u admin -p` and run:
-```js
-use notes_db
-db.createUser({ user: "notes_app", pwd: passwordPrompt(), roles: [{ role: "readWrite", db: "notes_db" }] })
-use admin
-db.changeUserPassword("admin", passwordPrompt()) // if it was ever a placeholder such as change_me
-```
 Then start the container:
 ```powershell
 docker compose up -d
@@ -187,6 +180,19 @@ Verify container status:
 ```powershell
 docker compose ps
 ```
+
+**Already have a `mongo-data` volume?** The values above only apply when the volume is first created, so add the app user yourself. With the container running, open a root shell:
+```powershell
+docker exec -it notes-mongodb mongosh -u admin -p
+```
+Enter the root password the volume was created with, even if `.env` now has a different one. Then run:
+```js
+use notes_db
+db.createUser({ user: "notes_app", pwd: passwordPrompt(), roles: [{ role: "readWrite", db: "notes_db" }] })
+use admin
+db.changeUserPassword("admin", passwordPrompt()) // if it was ever a placeholder such as change_me
+```
+Use the same passwords here as in `.env`.
 
 ### 2. Configure Backend Environment
 Navigate to `backend/` and configure `.env`:
