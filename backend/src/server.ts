@@ -1,11 +1,31 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import app from "./app.js";
 import { env } from "./config/env.js";
 import { logger } from "./logger/index.js";
+import { connectDB, disconnectDB } from "./config/db.js";
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
+const MAX_RETRY_DELAY_MS = 30_000;
 
 let isShuttingDown = false;
 let exitCode = 0;
+
+// Keep retrying in the background with exponential backoff so the API (and /api/health)
+// stays up while MongoDB is starting or temporarily unreachable.
+const connectWithRetry = async (): Promise<void> => {
+  for (let attempt = 1, delay = 1000; !isShuttingDown; attempt++) {
+    try {
+      await connectDB();
+      return;
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      const log = attempt <= 5 ? logger.warn.bind(logger) : logger.error.bind(logger);
+      log(`MongoDB connection attempt ${attempt} failed: ${message}. Retrying in ${delay}ms`);
+      await sleep(delay);
+      delay = Math.min(delay * 2, MAX_RETRY_DELAY_MS);
+    }
+  }
+};
 
 const shutdown = (trigger: string, code: number): void => {
   if (code !== 0) exitCode = code;
@@ -20,12 +40,23 @@ const shutdown = (trigger: string, code: number): void => {
     process.exit(exitCode || 1);
   }, SHUTDOWN_TIMEOUT_MS).unref();
 
+  const closeDatabase = async (): Promise<void> => {
+    try {
+      await disconnectDB();
+    } catch (err: unknown) {
+      logger.error({ err }, "Error while disconnecting from MongoDB");
+      exitCode ||= 1;
+    } finally {
+      process.exit(exitCode);
+    }
+  };
+
   server.close((err?: Error) => {
     if (err) {
       logger.error({ err }, "Error while closing HTTP server");
       exitCode = 1;
     }
-    process.exit(exitCode);
+    void closeDatabase();
   });
 };
 
@@ -50,3 +81,5 @@ const server = app.listen(env.port, (err?: Error) => {
   }
   logger.info(`Server listening on port ${env.port} [${env.nodeEnv}]`);
 });
+
+void connectWithRetry();
