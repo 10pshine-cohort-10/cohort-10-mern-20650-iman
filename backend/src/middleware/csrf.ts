@@ -14,10 +14,6 @@ export const requireTrustedOrigin = (req: Request, _res: Response, next: NextFun
   const allowedOrigin = normalizeOrigin(env.clientUrl);
   const fetchSite = req.headers["sec-fetch-site"];
 
-  if (fetchSite === "cross-site") {
-    throw new AppError("Cross-site request blocked", 403, "FORBIDDEN_ORIGIN");
-  }
-
   const originHeader = req.headers.origin;
   if (typeof originHeader === "string") {
     const requestOrigin = normalizeOrigin(originHeader);
@@ -26,6 +22,11 @@ export const requireTrustedOrigin = (req: Request, _res: Response, next: NextFun
     }
     next();
     return;
+  }
+
+  // CLIENT_URL may be on another site, but then the browser also sends its Origin (checked above)
+  if (fetchSite === "cross-site") {
+    throw new AppError("Cross-site request blocked", 403, "FORBIDDEN_ORIGIN");
   }
 
   const refererHeader = req.headers.referer;
