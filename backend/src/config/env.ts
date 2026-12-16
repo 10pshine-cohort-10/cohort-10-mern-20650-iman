@@ -61,8 +61,9 @@ const parseJwtExpiresIn = (raw = "7d"): { value: string; ms: number } => {
     throw new Error(`JWT_EXPIRES_IN must be a duration like 15m, 12h or 7d, got "${raw}".`);
   }
   const ms = Number(match[1]) * DURATION_UNIT_MS[match[2]];
-  if (!Number.isSafeInteger(ms)) {
-    throw new Error(`JWT_EXPIRES_IN duration "${raw}" exceeds safe integer millisecond range.`);
+  // The auth cookie expires at now + ms, which must be a date JavaScript can represent
+  if (Number.isNaN(new Date(Date.now() + ms).getTime())) {
+    throw new Error(`JWT_EXPIRES_IN duration "${raw}" is too long for a cookie expiry date.`);
   }
   return { value, ms };
 };
