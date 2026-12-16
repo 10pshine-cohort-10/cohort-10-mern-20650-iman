@@ -18,6 +18,12 @@ export const htmlToText = (html = ""): string => {
       if (ch === "<" && startsTag(html[i + 1])) {
         parts.push(html.slice(textStart, i), " ");
         inTag = true;
+        if (html.startsWith("<!--", i)) {
+          // Quotes mean nothing in a comment, so jump to its end. An unclosed one hides the rest.
+          const end = html.indexOf("-->", i + 2);
+          if (end === -1) break;
+          i = end + 1; // the next character is the closing ">"
+        }
       }
     } else if (quote) {
       if (ch === quote) quote = "";

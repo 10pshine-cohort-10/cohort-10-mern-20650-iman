@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import { env } from "../config/env.js";
 import { AppError } from "../utils/AppError.js";
+import { COOKIE_NAME } from "./auth.js";
 
 const normalizeOrigin = (raw: string): string | null => {
   try {
@@ -35,6 +36,13 @@ export const requireTrustedOrigin = (req: Request, _res: Response, next: NextFun
     if (!allowedOrigin || refererOrigin !== allowedOrigin) {
       throw new AppError("Untrusted request referer", 403, "FORBIDDEN_ORIGIN");
     }
+    next();
+    return;
+  }
+
+  // Browsers attach the cookie by themselves, so it needs proof of origin. Bearer clients do not.
+  if (req.cookies?.[COOKIE_NAME]) {
+    throw new AppError("Request origin is required", 403, "FORBIDDEN_ORIGIN");
   }
 
   next();
