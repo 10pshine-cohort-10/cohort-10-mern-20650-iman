@@ -4,7 +4,7 @@ import { env } from "../config/env.js";
 import { AppError } from "../utils/AppError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 
-const COOKIE_NAME = "token";
+export const COOKIE_NAME = "token";
 
 const baseCookieOptions = (): CookieOptions => {
   const isProduction = env.nodeEnv === "production";
