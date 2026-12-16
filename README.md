@@ -39,7 +39,7 @@ HTTP Request
 - **Layer Decoupling**: Controllers handle HTTP semantics; Services contain core domain logic; Repositories manage database queries strictly scoped by `userId`.
 - **Tenant Isolation**: Every note query in the repository enforces `user: req.user.id` to prevent cross-tenant data access.
 - **Security-First Defaults**:
-  - Auth tokens are delivered strictly via **`httpOnly`, `SameSite: Lax`** cookies (immune to XSS token theft).
+  - Auth tokens are delivered strictly via **`httpOnly`** cookies (`SameSite=Lax` in development, `SameSite=None; Secure` in production) (immune to XSS token theft).
   - Passwords hashed using **bcrypt** with 12 salt rounds.
   - Zero raw request bodies in 500 error logs to prevent credential leakage (CWE-532).
   - Stack traces exposed exclusively in explicit development mode (CWE-209).
@@ -163,10 +163,21 @@ State-changing requests (`POST`, `PUT`, `DELETE`) on auth and notes routes are r
 - Docker Desktop running (for local MongoDB)
 
 ### 1. Start MongoDB Container
-From the repository root, create a `.env` with the MongoDB root credentials (required, no default password):
+From the repository root, create a `.env` with the MongoDB credentials (both passwords are required, there are no defaults):
 ```env
 MONGO_ROOT_USER=admin
 MONGO_ROOT_PASSWORD=<choose_a_strong_password>
+MONGO_APP_USER=notes_app
+MONGO_APP_PASSWORD=<choose_another_strong_password>
+```
+The backend signs in as `MONGO_APP_USER`, which can only access `notes_db`.
+
+These values only apply when the `mongo-data` volume is first created. If you already have a volume, open a root shell with `docker exec -it notes-mongodb mongosh -u admin -p` and run:
+```js
+use notes_db
+db.createUser({ user: "notes_app", pwd: passwordPrompt(), roles: [{ role: "readWrite", db: "notes_db" }] })
+use admin
+db.changeUserPassword("admin", passwordPrompt()) // if it was ever a placeholder such as change_me
 ```
 Then start the container:
 ```powershell
@@ -188,7 +199,7 @@ Default `.env` configuration:
 NODE_ENV=development
 PORT=5000
 CLIENT_URL=http://localhost:5173
-MONGODB_URI=mongodb://admin:<your_mongo_password>@localhost:27017/notes_db?authSource=admin
+MONGODB_URI=mongodb://notes_app:<your_mongo_app_password>@localhost:27017/notes_db
 JWT_SECRET=<your_own_random_secret>
 JWT_EXPIRES_IN=7d
 LOG_LEVEL=info
