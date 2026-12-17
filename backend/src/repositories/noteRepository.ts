@@ -59,12 +59,9 @@ export class NoteRepository {
     ).exec();
   }
 
-  public async permanentlyDelete(id: string, userId: string): Promise<boolean> {
-    // Only while still in trash, so a note restored in another tab is not lost
-    const { deletedCount } = await Note.deleteOne({
-      ...ownedBy(id, userId),
-      deletedAt: { $ne: null },
-    }).exec();
+  public async permanentlyDelete(id: string, userId: string, deletedAt: Date): Promise<boolean> {
+    // Matching deletedAt keeps a note that was restored or trashed again since the request
+    const { deletedCount } = await Note.deleteOne({ ...ownedBy(id, userId), deletedAt }).exec();
     return deletedCount > 0;
   }
 }
