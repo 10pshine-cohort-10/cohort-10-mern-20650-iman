@@ -17,6 +17,10 @@ export interface NoteFilterQuery {
   search?: string;
 }
 
+export interface PermanentDeleteQuery {
+  deletedAt: Date;
+}
+
 export interface NoteResponse {
   id: string;
   title: string;

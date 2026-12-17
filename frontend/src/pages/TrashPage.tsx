@@ -118,7 +118,7 @@ const TrashPage = (): React.JSX.Element => {
     setBusyId(note.id);
     setError(null);
     try {
-      await permanentDeleteNoteApi(note.id);
+      await permanentDeleteNoteApi(note);
       setNotes((prev) => prev.filter((item) => item.id !== note.id));
       setConfirmDeleteId(null);
       setStatusMessage(`Permanently deleted "${note.title}".`);
