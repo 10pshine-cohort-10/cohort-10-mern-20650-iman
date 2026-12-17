@@ -1,0 +1,11 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="806" height="552" viewBox="0 0 806 552" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Group">
+<path id="Vector" d="M143 3H663C683.987 3 701 20.0132 701 41V511C701 531.987 683.987 549 663 549H143C122.013 549 105 531.987 105 511V41C105 20.0132 122.013 3 143 3Z" stroke="#3F3528"/>
+<path id="Vector_2" d="M158 24H648C665.673 24 680 38.3269 680 56V496C680 513.673 665.673 528 648 528H158C140.327 528 126 513.673 126 496V56C126 38.3269 140.327 24 158 24Z" stroke="#3F3528"/>
+<path id="Vector_3" d="M173 45H633C647.359 45 659 56.6406 659 71V481C659 495.359 647.359 507 633 507H173C158.641 507 147 495.359 147 481V71C147 56.6406 158.641 45 173 45Z" stroke="#3F3528"/>
+<path id="Vector_4" d="M0 6H12M6 0V12" stroke="#3F3528"/>
+<path id="Vector_5" d="M0 546H12M6 540V552" stroke="#3F3528"/>
+<path id="Vector_6" d="M794 6H806M800 0V12" stroke="#3F3528"/>
+<path id="Vector_7" d="M794 546H806M800 540V552" stroke="#3F3528"/>
+</g>
+</svg>
