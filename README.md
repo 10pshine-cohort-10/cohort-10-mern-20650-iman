@@ -150,7 +150,7 @@ cohort-10-mern-20650-iman/
 | `DELETE` | `/api/notes/:id` | Move note to trash (Soft Delete) | Yes (Cookie) |
 | `GET` | `/api/notes/trash` | List soft-deleted notes in trash | Yes (Cookie) |
 | `POST` | `/api/notes/:id/restore` | Restore note from trash | Yes (Cookie) |
-| `DELETE` | `/api/notes/:id/permanent` | Permanently remove a note that is in trash | Yes (Cookie) |
+| `DELETE` | `/api/notes/:id/permanent?deletedAt=` | Permanently remove a note that is in trash (`deletedAt` as returned by the trash list) | Yes (Cookie) |
 
 State-changing requests (`POST`, `PUT`, `DELETE`) on auth and notes routes are rejected with `403 FORBIDDEN_ORIGIN` if their `Origin` or `Referer` is not `CLIENT_URL`. Requests that send the auth cookie must include one of those headers, so add `Origin: http://localhost:5173` when testing with Postman or curl. Requests without the cookie, such as those using a Bearer token, may leave both out.
 
