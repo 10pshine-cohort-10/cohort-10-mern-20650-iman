@@ -3,6 +3,7 @@ import app from "./app.js";
 import { env } from "./config/env.js";
 import { logger } from "./logger/index.js";
 import { connectDB, disconnectDB } from "./config/db.js";
+import { ensureUserIndexes } from "./config/userIndexes.js";
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 const MAX_RETRY_DELAY_MS = 30_000;
@@ -16,11 +17,12 @@ const connectWithRetry = async (): Promise<void> => {
   for (let attempt = 1, delay = 1000; !isShuttingDown; attempt++) {
     try {
       await connectDB();
+      await ensureUserIndexes();
       return;
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
       const log = attempt <= 5 ? logger.warn.bind(logger) : logger.error.bind(logger);
-      log(`MongoDB connection attempt ${attempt} failed: ${message}. Retrying in ${delay}ms`);
+      log(`MongoDB setup attempt ${attempt} failed: ${message}. Retrying in ${delay}ms`);
       await sleep(delay);
       delay = Math.min(delay * 2, MAX_RETRY_DELAY_MS);
     }
