@@ -183,9 +183,9 @@ docker compose ps
 
 **Already have a `mongo-data` volume?** The values above only apply when the volume is first created, so set up the app user yourself. With the container running, open a root shell:
 ```powershell
-docker exec -it notes-mongodb mongosh -u admin -p
+docker exec -it notes-mongodb mongosh -u <root_username> -p
 ```
-Enter the root password the volume was created with, even if `.env` now has a different one. Then check whether the app user exists:
+Use the root username and password the volume was created with, even if `.env` now has different ones. The username is `admin` unless `MONGO_ROOT_USER` was set to something else at the time. Then check whether the app user exists:
 ```js
 use notes_db
 db.getUser("notes_app")
@@ -201,7 +201,7 @@ db.changeUserPassword("notes_app", passwordPrompt())
 If the root password was ever a placeholder such as `change_me`, change it too:
 ```js
 use admin
-db.changeUserPassword("admin", passwordPrompt())
+db.changeUserPassword("<root_username>", passwordPrompt())
 ```
 When prompted, enter the passwords from `.env`.
 
