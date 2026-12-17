@@ -150,7 +150,7 @@ cohort-10-mern-20650-iman/
 | `DELETE` | `/api/notes/:id` | Move note to trash (Soft Delete) | Yes (Cookie) |
 | `GET` | `/api/notes/trash` | List soft-deleted notes in trash | Yes (Cookie) |
 | `POST` | `/api/notes/:id/restore` | Restore note from trash | Yes (Cookie) |
-| `DELETE` | `/api/notes/:id/permanent` | Permanently remove a note that is in trash | Yes (Cookie) |
+| `DELETE` | `/api/notes/:id/permanent?deletedAt=` | Permanently remove a note that is in trash (`deletedAt` as returned by the trash list) | Yes (Cookie) |
 
 State-changing requests (`POST`, `PUT`, `DELETE`) on auth and notes routes are rejected with `403 FORBIDDEN_ORIGIN` if their `Origin` or `Referer` is not `CLIENT_URL`. Requests that send the auth cookie must include one of those headers, so add `Origin: http://localhost:5173` when testing with Postman or curl. Requests without the cookie, such as those using a Bearer token, may leave both out.
 
@@ -183,9 +183,9 @@ docker compose ps
 
 **Already have a `mongo-data` volume?** The values above only apply when the volume is first created, so set up the app user yourself. With the container running, open a root shell:
 ```powershell
-docker exec -it notes-mongodb mongosh -u admin -p
+docker exec -it notes-mongodb mongosh -u <root_username> -p
 ```
-Enter the root password the volume was created with, even if `.env` now has a different one. Then check whether the app user exists:
+Use the root username and password the volume was created with, even if `.env` now has different ones. The username is `admin` unless `MONGO_ROOT_USER` was set to something else at the time. Then check whether the app user exists:
 ```js
 use notes_db
 db.getUser("notes_app")
@@ -201,7 +201,7 @@ db.changeUserPassword("notes_app", passwordPrompt())
 If the root password was ever a placeholder such as `change_me`, change it too:
 ```js
 use admin
-db.changeUserPassword("admin", passwordPrompt())
+db.changeUserPassword("<root_username>", passwordPrompt())
 ```
 When prompted, enter the passwords from `.env`.
 
