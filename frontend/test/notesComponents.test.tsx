@@ -130,6 +130,53 @@ describe('Notes components & TrashPage', () => {
     );
   });
 
+  it('supports mocked SpeechRecognition voice dictation and Add title dismissal', async () => {
+    const user = userEvent.setup();
+    const stopSpy = jest.fn();
+    const mockInstance = {
+      continuous: false,
+      interimResults: false,
+      lang: '',
+      onresult: null as
+        | ((e: {
+            resultIndex: number;
+            results: Array<{ isFinal: boolean; 0: { transcript: string } }>;
+          }) => void)
+        | null,
+      onerror: null as (() => void) | null,
+      onend: null as (() => void) | null,
+      start: jest.fn(),
+      stop: stopSpy,
+    };
+
+    Object.defineProperty(window, 'SpeechRecognition', {
+      configurable: true,
+      writable: true,
+      value: jest.fn(() => mockInstance),
+    });
+
+    render(
+      <ThemeProvider>
+        <NoteEditor onSubmit={jest.fn()} onCancel={jest.fn()} />
+      </ThemeProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Voice Note' }));
+    mockInstance.onresult?.({
+      resultIndex: 0,
+      results: [{ isFinal: true, 0: { transcript: 'Dictated idea' } }],
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Stop Voice' }));
+    expect(stopSpy).toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Save Note' }));
+    await user.click(screen.getByRole('button', { name: 'Add title' }));
+    expect(screen.queryByText(/Continue without a title\?/i)).not.toBeInTheDocument();
+
+    delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
+  });
+
   it('loads TrashPage and restores a trashed note', async () => {
     const user = userEvent.setup();
     const trashedNote: Note = {
