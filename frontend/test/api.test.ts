@@ -124,8 +124,10 @@ describe('Frontend API & Sanitize utilities', () => {
       expect(await restoreNoteApi('n1')).toEqual(sampleNote);
 
       mockedClient.delete.mockResolvedValueOnce({});
-      await permanentDeleteNoteApi('n1');
-      expect(mockedClient.delete).toHaveBeenCalledWith('/api/notes/n1/permanent');
+      await permanentDeleteNoteApi(sampleNote);
+      expect(mockedClient.delete).toHaveBeenCalledWith('/api/notes/n1/permanent', {
+        params: { deletedAt: null },
+      });
     });
   });
 });

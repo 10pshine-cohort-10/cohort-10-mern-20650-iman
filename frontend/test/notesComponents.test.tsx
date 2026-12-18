@@ -7,6 +7,7 @@ import NoteEditor from '../src/components/NoteEditor';
 import NoteList from '../src/components/NoteList';
 import { ThemeProvider } from '../src/context/ThemeContext';
 import TrashPage from '../src/pages/TrashPage';
+import { deriveAutoTitle, summarizeNoteText } from '../src/utils/noteHelpers';
 import type { Note } from '../src/types/note';
 
 jest.mock('../src/api/notesApi');
@@ -32,6 +33,7 @@ jest.mock('@tiptap/react', () => ({
         toggleOrderedList: () => ({ run: jest.fn() }),
         toggleBlockquote: () => ({ run: jest.fn() }),
         toggleCodeBlock: () => ({ run: jest.fn() }),
+        insertContent: () => ({ run: jest.fn() }),
         undo: () => ({ run: jest.fn() }),
         redo: () => ({ run: jest.fn() }),
       }),
@@ -95,7 +97,7 @@ describe('Notes components & TrashPage', () => {
     expect(screen.getByText('Groceries')).toBeInTheDocument();
   });
 
-  it('validates empty title and submits sanitized HTML in NoteEditor', async () => {
+  it('prompts on empty title, auto-saves with first words, summarizes, and handles voice fallback', async () => {
     const user = userEvent.setup();
     const onSubmit = jest.fn();
     const onCancel = jest.fn();
@@ -106,15 +108,26 @@ describe('Notes components & TrashPage', () => {
       </ThemeProvider>,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Save Note' }));
-    expect(screen.getByText('Title is required.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Summarize' }));
+    expect(screen.getByText(/Note Summary \(3 words\)/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Insert into note' }));
 
-    await user.type(screen.getByLabelText('Title'), 'New Architecture');
-    await user.click(screen.getByRole('button', { name: 'Save Note' }));
+    await user.click(screen.getByRole('button', { name: 'Voice Note' }));
+    expect(screen.getByText(/Voice dictation is not supported/i)).toBeInTheDocument();
 
+    await user.click(screen.getByRole('button', { name: 'Save Note' }));
+    expect(screen.getByText(/No title entered\. Continue without a title\?/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Continue without title' }));
     await waitFor(() => {
-      expect(onSubmit).toHaveBeenCalledWith('New Architecture', '<p>Rich note body</p>');
+      expect(onSubmit).toHaveBeenCalledWith('Rich note body', '<p>Rich note body</p>');
     });
+
+    expect(deriveAutoTitle('<p>One two three four five six</p>')).toBe('One two three four five');
+    expect(deriveAutoTitle('')).toBe('Untitled Note');
+    expect(summarizeNoteText('<p>First sentence. Second sentence. Third sentence.</p>').summary).toBe(
+      'First sentence. Second sentence.',
+    );
   });
 
   it('loads TrashPage and restores a trashed note', async () => {
@@ -170,7 +183,7 @@ describe('Notes components & TrashPage', () => {
     await user.click(screen.getByRole('button', { name: /^confirm$/i }));
 
     await waitFor(() => {
-      expect(mockedNotesApi.permanentDeleteNoteApi).toHaveBeenCalledWith('note-1');
+      expect(mockedNotesApi.permanentDeleteNoteApi).toHaveBeenCalledWith(trashedNote);
     });
   });
 });
