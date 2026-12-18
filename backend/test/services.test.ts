@@ -191,5 +191,108 @@ describe("Services", () => {
         true,
       );
     });
+
+    it("getNotes returns mapped active notes", async () => {
+      const noteRepo = sinon.createStubInstance(NoteRepository);
+      noteRepo.findActiveByUser.resolves([makeNoteDoc() as never]);
+      const service = new NoteService(noteRepo);
+
+      const notes = await service.getNotes(userId, { pinned: true });
+      expect(notes).to.have.lengthOf(1);
+      expect(notes[0].title).to.equal("Hello");
+    });
+
+    it("updateNote updates plainText when content changes and throws 404 if missing", async () => {
+      const noteRepo = sinon.createStubInstance(NoteRepository);
+      noteRepo.updateActive.resolves(makeNoteDoc() as never);
+      const service = new NoteService(noteRepo);
+
+      const updated = await service.updateNote(noteId.toString(), userId, {
+        title: "New",
+        content: "<p>Updated</p>",
+      });
+      expect(updated.id).to.equal(noteId.toString());
+      expect(noteRepo.updateActive.firstCall.args[2]).to.deep.include({
+        title: "New",
+        plainText: "Updated",
+      });
+
+      noteRepo.updateActive.resolves(null);
+      try {
+        await service.updateNote(noteId.toString(), userId, { title: "Missing" });
+        expect.fail("Expected updateNote to throw");
+      } catch (err) {
+        expect((err as AppError).code).to.equal("NOTE_NOT_FOUND");
+      }
+    });
+
+    it("softDeleteNote trashes note and throws 404 if missing", async () => {
+      const noteRepo = sinon.createStubInstance(NoteRepository);
+      noteRepo.softDelete.resolves(makeNoteDoc() as never);
+      const service = new NoteService(noteRepo);
+
+      await service.softDeleteNote(noteId.toString(), userId);
+      expect(noteRepo.softDelete.calledOnceWithExactly(noteId.toString(), userId)).to.equal(true);
+
+      noteRepo.softDelete.resolves(null);
+      try {
+        await service.softDeleteNote(noteId.toString(), userId);
+        expect.fail("Expected softDeleteNote to throw");
+      } catch (err) {
+        expect((err as AppError).code).to.equal("NOTE_NOT_FOUND");
+      }
+    });
+
+    it("getTrashNotes and restoreNote return formatted note responses", async () => {
+      const noteRepo = sinon.createStubInstance(NoteRepository);
+      noteRepo.findTrashByUser.resolves([makeNoteDoc() as never]);
+      noteRepo.restore.resolves(makeNoteDoc() as never);
+      const service = new NoteService(noteRepo);
+
+      const trash = await service.getTrashNotes(userId);
+      expect(trash).to.have.lengthOf(1);
+
+      const restored = await service.restoreNote(noteId.toString(), userId);
+      expect(restored.id).to.equal(noteId.toString());
+    });
+
+    it("permanentlyDeleteNote throws 404 when note does not exist", async () => {
+      const noteRepo = sinon.createStubInstance(NoteRepository);
+      noteRepo.permanentlyDelete.resolves(false);
+      const service = new NoteService(noteRepo);
+
+      try {
+        await service.permanentlyDeleteNote(noteId.toString(), userId);
+        expect.fail("Expected permanentlyDeleteNote to throw");
+      } catch (err) {
+        expect((err as AppError).code).to.equal("NOTE_NOT_FOUND");
+      }
+    });
+  });
+
+  describe("AuthService extra cases", () => {
+    it("verifyToken returns decoded payload and rejects invalid token payload", () => {
+      const userRepo = sinon.createStubInstance(UserRepository);
+      const service = new AuthService(userRepo);
+      const token = service.signToken("user-123");
+
+      const decoded = service.verifyToken(token);
+      expect(decoded.id).to.equal("user-123");
+
+      expect(() => service.verifyToken("invalid.jwt.token")).to.throw();
+    });
+
+    it("getCurrentUser throws 401 USER_NOT_FOUND when user does not exist", async () => {
+      const userRepo = sinon.createStubInstance(UserRepository);
+      userRepo.findById.resolves(null);
+      const service = new AuthService(userRepo);
+
+      try {
+        await service.getCurrentUser("missing-id");
+        expect.fail("Expected getCurrentUser to throw");
+      } catch (err) {
+        expect((err as AppError).code).to.equal("USER_NOT_FOUND");
+      }
+    });
   });
 });

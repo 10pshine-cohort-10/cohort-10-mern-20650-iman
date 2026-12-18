@@ -172,5 +172,36 @@ describe("Controllers", () => {
       await controller.permanentDelete(req, deleteMock.res, (() => undefined) as NextFunction);
       expect(deleteMock.jsonStub.firstCall.args[0].success).to.equal(true);
     });
+
+    it("getById, update, softDelete, and listTrash delegate to NoteService", async () => {
+      const noteService = sinon.createStubInstance(NoteService);
+      noteService.getNoteById.resolves(fakeNote);
+      noteService.updateNote.resolves(fakeNote);
+      noteService.softDeleteNote.resolves();
+      noteService.getTrashNotes.resolves([fakeNote]);
+
+      const controller = new NoteController(noteService);
+      const req = {
+        user: { id: "u1" },
+        params: { id: "n1" },
+        body: { title: "Updated" },
+      } as unknown as Request;
+
+      const getMock = createMockRes();
+      await controller.getById(req, getMock.res, (() => undefined) as NextFunction);
+      expect(getMock.jsonStub.firstCall.args[0].data.note).to.equal(fakeNote);
+
+      const updateMock = createMockRes();
+      await controller.update(req, updateMock.res, (() => undefined) as NextFunction);
+      expect(updateMock.jsonStub.firstCall.args[0].data.note).to.equal(fakeNote);
+
+      const trashMock = createMockRes();
+      await controller.softDelete(req, trashMock.res, (() => undefined) as NextFunction);
+      expect(trashMock.jsonStub.firstCall.args[0].success).to.equal(true);
+
+      const listTrashMock = createMockRes();
+      await controller.listTrash(req, listTrashMock.res, (() => undefined) as NextFunction);
+      expect(listTrashMock.jsonStub.firstCall.args[0].count).to.equal(1);
+    });
   });
 });

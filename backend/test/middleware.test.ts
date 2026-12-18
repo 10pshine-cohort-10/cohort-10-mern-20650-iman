@@ -5,7 +5,7 @@ import { z } from "zod";
 import { protect, optionalAuth } from "../src/middleware/auth.js";
 import { requireTrustedOrigin } from "../src/middleware/csrf.js";
 import { notFound } from "../src/middleware/notFound.js";
-import { validateBody } from "../src/middleware/validate.js";
+import { validateBody, validateQuery } from "../src/middleware/validate.js";
 import { authService } from "../src/services/authService.js";
 import { AppError } from "../src/utils/AppError.js";
 
@@ -122,6 +122,79 @@ describe("Middleware", () => {
       const err = next.firstCall.args[0] as AppError;
       expect(err.statusCode).to.equal(404);
       expect(err.code).to.equal("ROUTE_NOT_FOUND");
+    });
+
+    it("requireTrustedOrigin validates Referer header when Origin is absent", () => {
+      const next = sinon.stub();
+      const goodReq = {
+        headers: { referer: "http://localhost:5173/dashboard" },
+      } as Request;
+      requireTrustedOrigin(goodReq, {} as Response, next as unknown as NextFunction);
+      expect(next.calledOnce).to.equal(true);
+
+      const badReq = {
+        headers: { referer: "https://evil.example.com/attack" },
+      } as Request;
+      expect(() =>
+        requireTrustedOrigin(badReq, {} as Response, (() => undefined) as NextFunction),
+      ).to.throw(AppError);
+    });
+
+    it("validateQuery parses valid query into res.locals.query and rejects invalid query", () => {
+      const schema = z.object({ pinned: z.string().optional() });
+      const req = { query: { pinned: "true" } } as unknown as Request;
+      const res = { locals: {} } as unknown as Response;
+      const next = sinon.stub();
+
+      validateQuery(schema)(req, res, next as unknown as NextFunction);
+      expect(res.locals.query).to.deep.equal({ pinned: "true" });
+      expect(next.calledOnceWithExactly()).to.equal(true);
+
+      const badReq = { query: { pinned: 123 } } as unknown as Request;
+      const badNext = sinon.stub();
+      validateQuery(schema)(badReq, res, badNext as unknown as NextFunction);
+      expect((badNext.firstCall.args[0] as AppError).code).to.equal("VALIDATION_ERROR");
+    });
+
+    it("authLimiter exports express middleware function and handles rate limit exceeded", async () => {
+      const express = (await import("express")).default;
+      const request = (await import("supertest")).default;
+      const { authLimiter } = await import("../src/middleware/rateLimiter.js");
+      expect(typeof authLimiter).to.equal("function");
+
+      const limitedApp = express();
+      limitedApp.use(authLimiter);
+      limitedApp.get("/test", (_req, res) => res.json({ ok: true }));
+      limitedApp.use(
+        (err: AppError, _req: Request, res: Response, _next: NextFunction) => {
+          res.status(err.statusCode).json({ code: err.code });
+        },
+      );
+
+      for (let i = 0; i < 20; i += 1) {
+        await request(limitedApp).get("/test");
+      }
+      const blocked = await request(limitedApp).get("/test");
+      expect(blocked.status).to.equal(429);
+      expect(blocked.body.code).to.equal("RATE_LIMIT_EXCEEDED");
+    });
+
+    it("AppError sets defaults and optional details", () => {
+      const basic = new AppError("Something failed");
+      expect(basic.statusCode).to.equal(500);
+      expect(basic.code).to.equal("INTERNAL_SERVER_ERROR");
+      expect(basic.isOperational).to.equal(true);
+      expect(basic.details).to.equal(undefined);
+
+      const detailed = new AppError("Bad", 400, "BAD", { field: "title" });
+      expect(detailed.details).to.deep.equal({ field: "title" });
+    });
+
+    it("requireTrustedOrigin rejects malformed Origin header", () => {
+      const badReq = { headers: { origin: "not-a-valid-url" } } as Request;
+      expect(() =>
+        requireTrustedOrigin(badReq, {} as Response, (() => undefined) as NextFunction),
+      ).to.throw(AppError);
     });
   });
 });
