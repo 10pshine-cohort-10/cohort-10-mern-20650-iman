@@ -144,4 +144,33 @@ describe('Notes components & TrashPage', () => {
       expect(mockedNotesApi.restoreNoteApi).toHaveBeenCalledWith('note-1');
     });
   });
+
+  it('loads TrashPage and handles permanent delete confirmation', async () => {
+    const user = userEvent.setup();
+    const trashedNote: Note = {
+      ...sampleNote,
+      deletedAt: new Date().toISOString(),
+    };
+    mockedNotesApi.getTrashNotesApi.mockResolvedValueOnce([trashedNote]);
+    mockedNotesApi.permanentDeleteNoteApi.mockResolvedValueOnce(undefined);
+
+    render(
+      <MemoryRouter>
+        <ThemeProvider>
+          <TrashPage />
+        </ThemeProvider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Sprint Plan')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /delete forever/i }));
+    await user.click(screen.getByRole('button', { name: /^confirm$/i }));
+
+    await waitFor(() => {
+      expect(mockedNotesApi.permanentDeleteNoteApi).toHaveBeenCalledWith('note-1');
+    });
+  });
 });

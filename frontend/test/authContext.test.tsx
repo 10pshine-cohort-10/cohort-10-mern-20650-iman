@@ -11,7 +11,7 @@ jest.mock('../src/api/authApi');
 const mockedAuthApi = authApi as jest.Mocked<typeof authApi>;
 
 const AuthConsumer = (): React.JSX.Element => {
-  const { user, login, logout } = useAuth();
+  const { user, login, signup, logout, refreshUser } = useAuth();
   return (
     <div>
       <span data-testid="user-name">{user ? user.name : 'guest'}</span>
@@ -20,6 +20,17 @@ const AuthConsumer = (): React.JSX.Element => {
         onClick={() => void login({ email: 'iman@example.com', password: 'password123' })}
       >
         DoLogin
+      </button>
+      <button
+        type="button"
+        onClick={() =>
+          void signup({ name: 'Iman New', email: 'new@example.com', password: 'password123' })
+        }
+      >
+        DoSignup
+      </button>
+      <button type="button" onClick={() => void refreshUser()}>
+        DoRefresh
       </button>
       <button type="button" onClick={() => void logout()}>
         DoLogout
@@ -109,6 +120,26 @@ describe('AuthContext & ProtectedRoute', () => {
     await user.click(screen.getByRole('button', { name: 'DoLogout' }));
     await waitFor(() => {
       expect(screen.getByTestId('user-name')).toHaveTextContent('guest');
+    });
+
+    mockedAuthApi.signupApi.mockResolvedValueOnce({
+      id: 'u2',
+      name: 'Iman New',
+      email: 'new@example.com',
+    });
+    await user.click(screen.getByRole('button', { name: 'DoSignup' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('user-name')).toHaveTextContent('Iman New');
+    });
+
+    mockedAuthApi.getMeApi.mockResolvedValueOnce({
+      id: 'u2',
+      name: 'Iman Refreshed',
+      email: 'new@example.com',
+    });
+    await user.click(screen.getByRole('button', { name: 'DoRefresh' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('user-name')).toHaveTextContent('Iman Refreshed');
     });
   });
 });
