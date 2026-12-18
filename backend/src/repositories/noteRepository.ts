@@ -59,8 +59,9 @@ export class NoteRepository {
     ).exec();
   }
 
-  public async permanentlyDelete(id: string, userId: string): Promise<boolean> {
-    const { deletedCount } = await Note.deleteOne(ownedBy(id, userId)).exec();
+  public async permanentlyDelete(id: string, userId: string, deletedAt: Date): Promise<boolean> {
+    // Matching deletedAt keeps a note that was restored or trashed again since the request
+    const { deletedCount } = await Note.deleteOne({ ...ownedBy(id, userId), deletedAt }).exec();
     return deletedCount > 0;
   }
 }

@@ -94,9 +94,9 @@ export class NoteService {
     return toResponse(note);
   }
 
-  public async permanentlyDeleteNote(id: string, userId: string): Promise<void> {
+  public async permanentlyDeleteNote(id: string, userId: string, deletedAt: Date): Promise<void> {
     assertValidId(id);
-    const deleted = await this.repo.permanentlyDelete(id, userId);
+    const deleted = await this.repo.permanentlyDelete(id, userId, deletedAt);
     if (!deleted) throw notFound();
 
     logger.info(

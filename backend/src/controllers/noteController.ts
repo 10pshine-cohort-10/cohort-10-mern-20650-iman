@@ -2,7 +2,12 @@ import type { Request, Response } from "express";
 import { noteService, type NoteService } from "../services/noteService.js";
 import { AppError } from "../utils/AppError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
-import type { CreateNoteDTO, UpdateNoteDTO, NoteFilterQuery } from "../types/note.js";
+import type {
+  CreateNoteDTO,
+  UpdateNoteDTO,
+  NoteFilterQuery,
+  PermanentDeleteQuery,
+} from "../types/note.js";
 
 const userIdOf = (req: Request): string => {
   if (!req.user) {
@@ -58,7 +63,8 @@ export class NoteController {
   });
 
   public permanentDelete = asyncHandler(async (req: Request, res: Response) => {
-    await this.service.permanentlyDeleteNote(noteIdOf(req), userIdOf(req));
+    const { deletedAt } = res.locals.query as PermanentDeleteQuery;
+    await this.service.permanentlyDeleteNote(noteIdOf(req), userIdOf(req), deletedAt);
     res.json({ success: true, message: "Note permanently deleted" });
   });
 }

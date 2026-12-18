@@ -39,7 +39,7 @@ HTTP Request
 - **Layer Decoupling**: Controllers handle HTTP semantics; Services contain core domain logic; Repositories manage database queries strictly scoped by `userId`.
 - **Tenant Isolation**: Every note query in the repository enforces `user: req.user.id` to prevent cross-tenant data access.
 - **Security-First Defaults**:
-  - Auth tokens are delivered strictly via **`httpOnly`, `SameSite: Lax`** cookies (immune to XSS token theft).
+  - Auth tokens are delivered strictly via **`httpOnly`** cookies (`SameSite=Lax` in development, `SameSite=None; Secure` in production) (immune to XSS token theft).
   - Passwords hashed using **bcrypt** with 12 salt rounds.
   - Zero raw request bodies in 500 error logs to prevent credential leakage (CWE-532).
   - Stack traces exposed exclusively in explicit development mode (CWE-209).
@@ -150,9 +150,9 @@ cohort-10-mern-20650-iman/
 | `DELETE` | `/api/notes/:id` | Move note to trash (Soft Delete) | Yes (Cookie) |
 | `GET` | `/api/notes/trash` | List soft-deleted notes in trash | Yes (Cookie) |
 | `POST` | `/api/notes/:id/restore` | Restore note from trash | Yes (Cookie) |
-| `DELETE` | `/api/notes/:id/permanent` | Permanently remove note from database | Yes (Cookie) |
+| `DELETE` | `/api/notes/:id/permanent?deletedAt=` | Permanently remove a note that is in trash (`deletedAt` as returned by the trash list) | Yes (Cookie) |
 
-State-changing requests (`POST`, `PUT`, `DELETE`) on auth and notes routes are rejected with `403 FORBIDDEN_ORIGIN` unless they come from `CLIENT_URL`.
+State-changing requests (`POST`, `PUT`, `DELETE`) on auth and notes routes are rejected with `403 FORBIDDEN_ORIGIN` if their `Origin` or `Referer` is not `CLIENT_URL`. Requests that send the auth cookie must include one of those headers, so add `Origin: http://localhost:5173` when testing with Postman or curl. Requests without the cookie, such as those using a Bearer token, may leave both out.
 
 ---
 
@@ -163,11 +163,15 @@ State-changing requests (`POST`, `PUT`, `DELETE`) on auth and notes routes are r
 - Docker Desktop running (for local MongoDB)
 
 ### 1. Start MongoDB Container
-From the repository root, create a `.env` with the MongoDB root credentials (required, no default password):
+From the repository root, create a `.env` with the MongoDB credentials (both passwords are required, there are no defaults):
 ```env
 MONGO_ROOT_USER=admin
 MONGO_ROOT_PASSWORD=<choose_a_strong_password>
+MONGO_APP_USER=notes_app
+MONGO_APP_PASSWORD=<choose_another_strong_password>
 ```
+The backend signs in as `MONGO_APP_USER`, which can only access `notes_db`.
+
 Then start the container:
 ```powershell
 docker compose up -d
@@ -176,6 +180,30 @@ Verify container status:
 ```powershell
 docker compose ps
 ```
+
+**Already have a `mongo-data` volume?** The values above only apply when the volume is first created, so set up the app user yourself. With the container running, open a root shell:
+```powershell
+docker exec -it notes-mongodb mongosh -u <root_username> -p
+```
+Use the root username and password the volume was created with, even if `.env` now has different ones. The username is `admin` unless `MONGO_ROOT_USER` was set to something else at the time. Then check whether the app user exists:
+```js
+use notes_db
+db.getUser("notes_app")
+```
+If that prints `null`, create the user:
+```js
+db.createUser({ user: "notes_app", pwd: passwordPrompt(), roles: [{ role: "readWrite", db: "notes_db" }] })
+```
+Otherwise, set its password to match `.env`:
+```js
+db.changeUserPassword("notes_app", passwordPrompt())
+```
+If the root password was ever a placeholder such as `change_me`, change it too:
+```js
+use admin
+db.changeUserPassword("<root_username>", passwordPrompt())
+```
+When prompted, enter the passwords from `.env`.
 
 ### 2. Configure Backend Environment
 Navigate to `backend/` and configure `.env`:
@@ -188,7 +216,7 @@ Default `.env` configuration:
 NODE_ENV=development
 PORT=5000
 CLIENT_URL=http://localhost:5173
-MONGODB_URI=mongodb://admin:<your_mongo_password>@localhost:27017/notes_db?authSource=admin
+MONGODB_URI=mongodb://notes_app:<your_mongo_app_password>@localhost:27017/notes_db
 JWT_SECRET=<your_own_random_secret>
 JWT_EXPIRES_IN=7d
 LOG_LEVEL=info

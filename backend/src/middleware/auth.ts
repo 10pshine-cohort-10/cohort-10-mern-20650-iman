@@ -4,8 +4,7 @@ import { env } from "../config/env.js";
 import { AppError } from "../utils/AppError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 
-const COOKIE_NAME = "token";
-const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+export const COOKIE_NAME = "token";
 
 const baseCookieOptions = (): CookieOptions => {
   const isProduction = env.nodeEnv === "production";
@@ -18,7 +17,7 @@ const baseCookieOptions = (): CookieOptions => {
 };
 
 export const setAuthCookie = (res: Response, token: string): void => {
-  res.cookie(COOKIE_NAME, token, { ...baseCookieOptions(), maxAge: SEVEN_DAYS_MS });
+  res.cookie(COOKIE_NAME, token, { ...baseCookieOptions(), maxAge: env.jwtExpiresInMs });
 };
 
 export const clearAuthCookie = (res: Response): void => {

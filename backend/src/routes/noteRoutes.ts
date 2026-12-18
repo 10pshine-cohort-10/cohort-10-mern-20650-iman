@@ -7,6 +7,7 @@ import {
   createNoteSchema,
   updateNoteSchema,
   noteFilterSchema,
+  permanentDeleteSchema,
 } from "../validations/noteValidation.js";
 
 const router = Router();
@@ -23,7 +24,11 @@ router.use((req, res, next) => {
 // "/trash" has to be registered before "/:id" or it would be treated as an id
 router.get("/trash", noteController.listTrash);
 router.post("/:id/restore", noteController.restore);
-router.delete("/:id/permanent", noteController.permanentDelete);
+router.delete(
+  "/:id/permanent",
+  validateQuery(permanentDeleteSchema),
+  noteController.permanentDelete,
+);
 
 router.get("/", validateQuery(noteFilterSchema), noteController.list);
 router.post("/", validateBody(createNoteSchema), noteController.create);

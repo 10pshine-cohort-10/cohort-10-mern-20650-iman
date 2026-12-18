@@ -38,3 +38,7 @@ export const noteFilterSchema = z.object({
     .optional(),
   search: z.string().trim().optional(),
 });
+
+export const permanentDeleteSchema = z.object({
+  deletedAt: z.iso.datetime().transform((value) => new Date(value)),
+});
