@@ -5,6 +5,7 @@ dotenv.config();
 export interface EnvConfig {
   nodeEnv: "development" | "production" | "test";
   port: number;
+  host: string;
   clientUrl: string;
   mongodbUri: string;
   jwtSecret: string;
@@ -81,6 +82,8 @@ const parsedJwtExpiresIn = parseJwtExpiresIn(process.env.JWT_EXPIRES_IN || undef
 export const env: EnvConfig = {
   nodeEnv,
   port: parsePort(process.env.PORT),
+  // Loopback unless HOST is set, e.g. HOST=0.0.0.0 behind an HTTPS proxy
+  host: process.env.HOST?.trim() || "127.0.0.1",
   clientUrl: process.env.CLIENT_URL || "http://localhost:5173",
   mongodbUri: resolveMongoUri(),
   jwtSecret: resolveJwtSecret(),

@@ -226,6 +226,7 @@ Default `.env` configuration:
 ```env
 NODE_ENV=development
 PORT=5000
+# HOST=127.0.0.1 (default; set 0.0.0.0 only behind an HTTPS proxy)
 CLIENT_URL=http://localhost:5173
 MONGODB_URI=mongodb://notes_app:<your_mongo_app_password>@localhost:27017/notes_db
 JWT_SECRET=<your_own_random_secret>
