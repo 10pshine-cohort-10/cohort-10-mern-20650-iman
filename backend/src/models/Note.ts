@@ -25,6 +25,7 @@ export interface INote extends Document {
   pinned: boolean;
   color: NoteColor;
   tags: string[];
+  voiceNote?: string | null;
   shareToken?: string;
   isShared: boolean;
   deletedAt: Date | null;
@@ -69,6 +70,10 @@ const noteSchema = new Schema<INote>(
       type: [String],
       default: [],
       set: (tags: string[]) => tags.map((t) => t.trim().toLowerCase()).filter((t) => t.length > 0),
+    },
+    voiceNote: {
+      type: String,
+      default: null,
     },
     shareToken: {
       type: String,

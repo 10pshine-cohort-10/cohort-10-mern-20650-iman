@@ -22,6 +22,7 @@ export interface Note {
   pinned: boolean;
   color: NoteColor;
   tags: string[];
+  voiceNote?: string | null;
   shareToken?: string;
   isShared: boolean;
   deletedAt: string | null;
@@ -35,6 +36,7 @@ export interface CreateNotePayload {
   pinned?: boolean;
   color?: NoteColor;
   tags?: string[];
+  voiceNote?: string | null;
 }
 
 export interface UpdateNotePayload {
@@ -43,6 +45,7 @@ export interface UpdateNotePayload {
   pinned?: boolean;
   color?: NoteColor;
   tags?: string[];
+  voiceNote?: string | null;
 }
 
 export interface NoteFilterParams {

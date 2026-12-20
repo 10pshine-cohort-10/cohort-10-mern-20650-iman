@@ -6,6 +6,7 @@ export interface CreateNoteDTO {
   pinned?: boolean;
   color?: NoteColor;
   tags?: string[];
+  voiceNote?: string | null;
 }
 
 export type UpdateNoteDTO = Partial<CreateNoteDTO>;
@@ -29,6 +30,7 @@ export interface NoteResponse {
   pinned: boolean;
   color: NoteColor;
   tags: string[];
+  voiceNote: string | null;
   isShared: boolean;
   shareToken?: string;
   deletedAt: string | null;

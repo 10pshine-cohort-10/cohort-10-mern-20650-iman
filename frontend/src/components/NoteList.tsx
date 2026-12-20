@@ -5,9 +5,15 @@ interface NoteListProps {
   notes: Note[];
   deletingId: string | null;
   onDelete: (note: Note) => void;
+  onTogglePin?: (note: Note) => void;
 }
 
-const NoteList = ({ notes, deletingId, onDelete }: NoteListProps): React.JSX.Element => (
+const NoteList = ({
+  notes,
+  deletingId,
+  onDelete,
+  onTogglePin,
+}: NoteListProps): React.JSX.Element => (
   <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
     {notes.map((note) => (
       <NoteCard
@@ -15,6 +21,7 @@ const NoteList = ({ notes, deletingId, onDelete }: NoteListProps): React.JSX.Ele
         note={note}
         deleting={deletingId === note.id}
         onDelete={onDelete}
+        onTogglePin={onTogglePin}
       />
     ))}
   </div>

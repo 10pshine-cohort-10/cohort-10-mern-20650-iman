@@ -22,6 +22,7 @@ const toResponse = (note: INote): NoteResponse => ({
   pinned: note.pinned,
   color: note.color,
   tags: note.tags,
+  voiceNote: note.voiceNote ?? null,
   isShared: note.isShared,
   shareToken: note.shareToken,
   deletedAt: note.deletedAt?.toISOString() ?? null,
