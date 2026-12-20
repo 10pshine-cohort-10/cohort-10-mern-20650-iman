@@ -1,2 +1,36 @@
 # cohort-10-mern-20650-iman
 Cohort 10 — MERN (NodeJS+ReactJS) assignment for Iman Imran
+
+## Local MongoDB
+
+Copy `.env.example` to `.env` in the repository root and set both passwords, then run `docker compose up -d`.
+
+The credentials in `.env` only apply when the `mongo-data` volume is first created. An earlier `.env.example` published the password `change_me`, so a volume created with it still accepts that password until you fix it.
+
+**Option 1: recreate the volume.** This deletes all local MongoDB data.
+```powershell
+docker compose down -v
+docker compose up -d
+```
+
+**Option 2: keep the data.** Open a root shell with the username and password the volume was created with (`admin` unless `MONGO_ROOT_USER` was different):
+```powershell
+docker exec -it notes-mongodb mongosh -u <root_username> -p
+```
+Replace `<app_username>` with `MONGO_APP_USER` from `.env` (`notes_app` by default). If `db.getUser` prints `null`, create the user; otherwise reset its password:
+```js
+use notes_db
+db.getUser("<app_username>")
+db.createUser({ user: "<app_username>", pwd: passwordPrompt(), roles: [{ role: "readWrite", db: "notes_db" }] })
+db.changeUserPassword("<app_username>", passwordPrompt())
+```
+If the root password was ever `change_me`, change it too:
+```js
+use admin
+db.changeUserPassword("<root_username>", passwordPrompt())
+```
+Enter the passwords from `.env` when prompted, then check that the app user works:
+```powershell
+docker exec -it notes-mongodb mongosh mongodb://localhost:27017/notes_db -u <app_username> -p --authenticationDatabase notes_db --eval "db.runCommand({ ping: 1 })"
+```
+An authentication error means the user or password does not match `.env`.
