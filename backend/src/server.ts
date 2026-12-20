@@ -75,13 +75,13 @@ process.on("unhandledRejection", (reason: unknown) => {
 process.on("SIGTERM", () => shutdown("SIGTERM", 0));
 process.on("SIGINT", () => shutdown("SIGINT", 0));
 
-const server = app.listen(env.port, (err?: Error) => {
+const server = app.listen(env.port, env.host, (err?: Error) => {
   if (err) {
-    logger.fatal({ err }, `Failed to bind port ${env.port}`);
+    logger.fatal({ err }, `Failed to bind ${env.host}:${env.port}`);
     shutdown("listenError", 1);
     return;
   }
-  logger.info(`Server listening on port ${env.port} [${env.nodeEnv}]`);
+  logger.info(`Server listening on ${env.host}:${env.port} [${env.nodeEnv}]`);
 });
 
 void connectWithRetry();
