@@ -17,13 +17,14 @@ docker compose up -d
 ```powershell
 docker exec -it notes-mongodb mongosh -u <root_username> -p
 ```
-Replace `<app_username>` with `MONGO_APP_USER` from `.env` (`notes_app` by default). If `db.getUser` prints `null`, create the user; otherwise reset its password:
+Replace `<app_username>` with `MONGO_APP_USER` from `.env` (`notes_app` by default). If `db.getUser` prints `null`, create the user. Otherwise run `updateUser`, which resets both its password and its roles, so it ends up with only `readWrite` on `notes_db` (the role the backend needs to read, write and build its indexes):
 ```js
 use notes_db
 db.getUser("<app_username>")
 db.createUser({ user: "<app_username>", pwd: passwordPrompt(), roles: [{ role: "readWrite", db: "notes_db" }] })
-db.changeUserPassword("<app_username>", passwordPrompt())
+db.updateUser("<app_username>", { pwd: passwordPrompt(), roles: [{ role: "readWrite", db: "notes_db" }] })
 ```
+Run `db.getUser("<app_username>")` again and check that `roles` lists only `readWrite` on `notes_db`.
 If the root password was ever `change_me`, change it too:
 ```js
 use admin
@@ -34,3 +35,5 @@ Enter the passwords from `.env` when prompted, then check that the app user work
 docker exec -it notes-mongodb mongosh mongodb://localhost:27017/notes_db -u <app_username> -p --authenticationDatabase notes_db --eval "db.runCommand({ ping: 1 })"
 ```
 An authentication error means the user or password does not match `.env`.
+
+Finally, put the new app password in `MONGODB_URI` in `backend/.env` and restart the backend. It reads the URI only at startup, so a running backend keeps retrying with the old password.
