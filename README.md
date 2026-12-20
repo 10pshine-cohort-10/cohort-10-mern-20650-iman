@@ -185,25 +185,31 @@ docker compose ps
 ```powershell
 docker exec -it notes-mongodb mongosh -u <root_username> -p
 ```
-Use the root username and password the volume was created with, even if `.env` now has different ones. The username is `admin` unless `MONGO_ROOT_USER` was set to something else at the time. Then check whether the app user exists:
+Use the root username and password the volume was created with, even if `.env` now has different ones. The username is `admin` unless `MONGO_ROOT_USER` was set to something else at the time.
+
+In the commands below, replace `<app_username>` with `MONGO_APP_USER` from `.env` (`notes_app` by default). It must be the same user as in the backend `MONGODB_URI`. First check whether that user exists:
 ```js
 use notes_db
-db.getUser("notes_app")
+db.getUser("<app_username>")
 ```
 If that prints `null`, create the user:
 ```js
-db.createUser({ user: "notes_app", pwd: passwordPrompt(), roles: [{ role: "readWrite", db: "notes_db" }] })
+db.createUser({ user: "<app_username>", pwd: passwordPrompt(), roles: [{ role: "readWrite", db: "notes_db" }] })
 ```
 Otherwise, set its password to match `.env`:
 ```js
-db.changeUserPassword("notes_app", passwordPrompt())
+db.changeUserPassword("<app_username>", passwordPrompt())
 ```
 If the root password was ever a placeholder such as `change_me`, change it too:
 ```js
 use admin
 db.changeUserPassword("<root_username>", passwordPrompt())
 ```
-When prompted, enter the passwords from `.env`.
+When prompted, enter the passwords from `.env`. Then type `exit` and check that the backend's credentials work. The container can report healthy even when they don't, and restarting it does not create users:
+```powershell
+docker exec -it notes-mongodb mongosh mongodb://localhost:27017/notes_db -u <app_username> -p --authenticationDatabase notes_db --eval "db.notes.countDocuments()"
+```
+It should print a number. An authentication error means the user or password does not match `.env`.
 
 ### 2. Configure Backend Environment
 Navigate to `backend/` and configure `.env`:
