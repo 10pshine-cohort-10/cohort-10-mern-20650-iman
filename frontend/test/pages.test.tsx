@@ -110,6 +110,15 @@ describe('Application Pages', () => {
       expect(mockedNotesApi.restoreNoteApi).toHaveBeenCalledWith('n1');
       expect(screen.getByText('Architecture Notes')).toBeInTheDocument();
     });
+
+    mockedNotesApi.getNotesApi.mockResolvedValue([sampleNote]);
+    mockedNotesApi.updateNoteApi.mockResolvedValueOnce({ ...sampleNote, pinned: true });
+    await user.type(screen.getByLabelText('Search notes'), 'Arch');
+    await user.click(screen.getByRole('button', { name: 'Pinned only' }));
+    await user.click(screen.getByRole('button', { name: 'Pin Architecture Notes' }));
+    await waitFor(() => {
+      expect(mockedNotesApi.updateNoteApi).toHaveBeenCalledWith('n1', { pinned: true });
+    });
   });
 
   it('NewNotePage creates a note and navigates back to dashboard, or displays API error', async () => {
@@ -169,6 +178,8 @@ describe('Application Pages', () => {
       expect(mockedNotesApi.updateNoteApi).toHaveBeenCalledWith('n1', {
         title: 'Architecture Notes',
         content: '<p>Saved body</p>',
+        tags: ['dev'],
+        voiceNote: null,
       });
       expect(screen.getByText('Dashboard Home')).toBeInTheDocument();
     });

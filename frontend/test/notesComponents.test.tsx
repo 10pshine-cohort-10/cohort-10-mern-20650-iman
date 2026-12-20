@@ -7,7 +7,11 @@ import NoteEditor from '../src/components/NoteEditor';
 import NoteList from '../src/components/NoteList';
 import { ThemeProvider } from '../src/context/ThemeContext';
 import TrashPage from '../src/pages/TrashPage';
-import { deriveAutoTitle, summarizeNoteText } from '../src/utils/noteHelpers';
+import {
+  deriveAutoTitle,
+  exportNoteAsMarkdown,
+  summarizeNoteText,
+} from '../src/utils/noteHelpers';
 import type { Note } from '../src/types/note';
 
 jest.mock('../src/api/notesApi');
@@ -108,26 +112,37 @@ describe('Notes components & TrashPage', () => {
       </ThemeProvider>,
     );
 
-    await user.click(screen.getByRole('button', { name: 'Summarize' }));
-    expect(screen.getByText(/Note Summary \(3 words\)/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'AI Summary' }));
+    expect(screen.getByText(/AI Summary \(3 words/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Insert into note' }));
 
     await user.click(screen.getByRole('button', { name: 'Voice Note' }));
     expect(screen.getByText(/Voice dictation is not supported/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Record Audio' }));
+    expect(screen.getByText(/Audio recording is not supported/i)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Tags'), 'project{enter}');
+    expect(screen.getByText('#project')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Save Note' }));
     expect(screen.getByText(/No title entered\. Continue without a title\?/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Continue without title' }));
     await waitFor(() => {
-      expect(onSubmit).toHaveBeenCalledWith('Rich note body', '<p>Rich note body</p>');
+      expect(onSubmit).toHaveBeenCalledWith('Rich note body', '<p>Rich note body</p>', {
+        tags: ['project'],
+        voiceNote: null,
+      });
     });
 
     expect(deriveAutoTitle('<p>One two three four five six</p>')).toBe('One two three four five');
     expect(deriveAutoTitle('')).toBe('Untitled Note');
-    expect(summarizeNoteText('<p>First sentence. Second sentence. Third sentence.</p>').summary).toBe(
-      'First sentence. Second sentence.',
+    const summaryRes = summarizeNoteText(
+      '<p>Important project milestone reached today. Team completed all unit tests. Deployment pipeline is ready now. Extra details follow.</p>',
     );
+    expect(summaryRes.keyPoints.length).toBe(3);
+    expect(summaryRes.readingTimeMin).toBeGreaterThanOrEqual(1);
   });
 
   it('supports mocked SpeechRecognition voice dictation and Add title dismissal', async () => {
@@ -167,7 +182,7 @@ describe('Notes components & TrashPage', () => {
       results: [{ isFinal: true, 0: { transcript: 'Dictated idea' } }],
     });
 
-    await user.click(screen.getByRole('button', { name: 'Stop Voice' }));
+    await user.click(screen.getByRole('button', { name: 'Stop Dictation' }));
     expect(stopSpy).toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Save Note' }));
@@ -175,6 +190,16 @@ describe('Notes components & TrashPage', () => {
     expect(screen.queryByText(/Continue without a title\?/i)).not.toBeInTheDocument();
 
     delete (window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition;
+
+    const createUrlSpy = jest.fn(() => 'blob:test');
+    const revokeUrlSpy = jest.fn();
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createUrlSpy });
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeUrlSpy });
+    const clickSpy = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    exportNoteAsMarkdown('My Note', '<p>Hello world</p>', ['work']);
+    expect(createUrlSpy).toHaveBeenCalled();
+    expect(revokeUrlSpy).toHaveBeenCalledWith('blob:test');
+    clickSpy.mockRestore();
   });
 
   it('loads TrashPage and restores a trashed note', async () => {
