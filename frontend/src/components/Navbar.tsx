@@ -1,9 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import closeMenuIcon from '../assets/figma/close-menu.svg';
 import gridIcon from '../assets/figma/grid-icon.svg';
 import logoutIcon from '../assets/figma/logout-icon.svg';
-import menuIcon from '../assets/figma/menu-icon.svg';
 import noteBrandDark from '../assets/figma/note-brand-dark.svg';
 import noteBrandLight from '../assets/figma/note-brand-light.svg';
 import profileNavIcon from '../assets/figma/profile-nav.svg';
@@ -123,15 +121,24 @@ const Navbar = (): React.JSX.Element => {
             aria-label={menuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((prev) => !prev)}
-            className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[8px] border border-[#d9ccbb] p-[9px] dark:border-[#413a30]"
+            className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[8px] border border-[#d9ccbb] p-[9px] text-[#2c241b] dark:border-[#413a30] dark:text-[#f0e8db]"
           >
-            <img
-              src={menuIcon}
-              alt=""
+            <svg
               width={18}
               height={18}
-              className="block h-[18px] w-[18px] invert dark:invert-0"
-            />
+              viewBox="0 0 18 18"
+              fill="none"
+              aria-hidden="true"
+              className="block h-[18px] w-[18px]"
+            >
+              <path
+                d="M3 4.5H15M3 9H15M3 13.5H15"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
           </button>
         </div>
       </nav>
@@ -153,15 +160,24 @@ const Navbar = (): React.JSX.Element => {
                 type="button"
                 aria-label="Close menu"
                 onClick={() => setMenuOpen(false)}
-                className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[8px] border border-[#d9ccbb] p-[9px] dark:border-[#413a30]"
+                className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[8px] border border-[#d9ccbb] p-[9px] text-[#2c241b] dark:border-[#413a30] dark:text-[#f0e8db]"
               >
-                <img
-                  src={closeMenuIcon}
-                  alt=""
+                <svg
                   width={18}
                   height={18}
-                  className="block h-[18px] w-[18px] invert dark:invert-0"
-                />
+                  viewBox="0 0 18 18"
+                  fill="none"
+                  aria-hidden="true"
+                  className="block h-[18px] w-[18px]"
+                >
+                  <path
+                    d="M4.5 4.5L13.5 13.5M13.5 4.5L4.5 13.5"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
               </button>
             </div>
 
