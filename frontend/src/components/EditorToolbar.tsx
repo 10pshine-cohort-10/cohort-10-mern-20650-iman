@@ -31,6 +31,12 @@ const EditorToolbar = ({ editor }: EditorToolbarProps): React.JSX.Element | null
       onClick: () => editor.chain().focus().toggleItalic().run(),
     },
     {
+      label: 'U',
+      title: 'Underline',
+      isActive: () => editor.isActive('underline'),
+      onClick: () => editor.chain().focus().toggleUnderline().run(),
+    },
+    {
       label: 'H1',
       title: 'Heading 1',
       isActive: () => editor.isActive('heading', { level: 1 }),
