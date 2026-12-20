@@ -45,7 +45,7 @@ HTTP Request
   - Stack traces exposed exclusively in explicit development mode (CWE-209).
   - Docker MongoDB published only on loopback `127.0.0.1:27017` (CWE-668).
 - **Graceful Lifecycle Management**:
-  - Server boot uses non-blocking connection retry with exponential backoff (capped at 8s).
+  - Server boot uses non-blocking connection retry with exponential backoff (capped at 30s).
   - Unified process shutdown handles `SIGINT`, `SIGTERM`, and unhandled rejections with a 10-second safety deadline while retaining error exit codes.
 
 ---
@@ -159,7 +159,7 @@ State-changing requests (`POST`, `PUT`, `DELETE`) on auth and notes routes are r
 ## ⚙️ Getting Started Locally
 
 ### Prerequisites
-- Node.js 20+ installed
+- Node.js 24+ installed
 - Docker Desktop running (for local MongoDB)
 
 ### 1. Start MongoDB Container
@@ -226,6 +226,7 @@ Default `.env` configuration:
 ```env
 NODE_ENV=development
 PORT=5000
+# HOST=127.0.0.1 (default; set 0.0.0.0 only behind an HTTPS proxy)
 CLIENT_URL=http://localhost:5173
 MONGODB_URI=mongodb://notes_app:<your_mongo_app_password>@localhost:27017/notes_db
 JWT_SECRET=<your_own_random_secret>
