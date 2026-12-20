@@ -181,7 +181,12 @@ Verify container status:
 docker compose ps
 ```
 
-**Already have a `mongo-data` volume?** The values above only apply when the volume is first created, so set up the app user yourself. With the container running, open a root shell:
+**Already have a `mongo-data` volume?** The values above only apply when the volume is first created. A volume created from an earlier `.env.example` still accepts its published password `change_me`. If you don't need the local data, recreate the volume (this deletes it):
+```powershell
+docker compose down -v
+docker compose up -d
+```
+To keep the data, set up the app user yourself. With the container running, open a root shell:
 ```powershell
 docker exec -it notes-mongodb mongosh -u <root_username> -p
 ```
