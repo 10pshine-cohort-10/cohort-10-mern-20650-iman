@@ -102,6 +102,7 @@ describe('Navbar, Layout, ThemeContext, Hooks & App', () => {
     const chainObj = {
       toggleBold: () => ({ run: runSpy }),
       toggleItalic: () => ({ run: runSpy }),
+      toggleUnderline: () => ({ run: runSpy }),
       toggleHeading: () => ({ run: runSpy }),
       toggleBulletList: () => ({ run: runSpy }),
       toggleOrderedList: () => ({ run: runSpy }),
@@ -128,6 +129,7 @@ describe('Navbar, Layout, ThemeContext, Hooks & App', () => {
     render(<EditorToolbar editor={fakeEditor} />);
     await user.click(screen.getByTitle('Bold'));
     await user.click(screen.getByTitle('Italic'));
+    await user.click(screen.getByTitle('Underline'));
     await user.click(screen.getByTitle('Heading 1'));
     await user.click(screen.getByTitle('Heading 2'));
     await user.click(screen.getByTitle('Bullet list'));
@@ -136,7 +138,7 @@ describe('Navbar, Layout, ThemeContext, Hooks & App', () => {
     await user.click(screen.getByTitle('Code block'));
     await user.click(screen.getByTitle('Undo'));
     await user.click(screen.getByTitle('Redo'));
-    expect(runSpy).toHaveBeenCalledTimes(10);
+    expect(runSpy).toHaveBeenCalledTimes(11);
   });
 
   it('useAuth and useTheme throw outside providers', () => {
