@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getNotesApi, restoreNoteApi, softDeleteNoteApi } from '../api/notesApi';
+import {
+  getNotesApi,
+  restoreNoteApi,
+  softDeleteNoteApi,
+  updateNoteApi,
+} from '../api/notesApi';
 import alertIcon from '../assets/figma/alert-icon.svg';
 import checkToastIcon from '../assets/figma/check-toast.svg';
 import closeToastIcon from '../assets/figma/close-toast.svg';
@@ -28,10 +33,15 @@ const DashboardPage = (): React.JSX.Element => {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [toast, setToast] = useState<TrashToast | null>(null);
   const [restoring, setRestoring] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [pinnedOnly, setPinnedOnly] = useState(false);
 
   const loadNotes = useCallback(async (): Promise<void> => {
     try {
-      const fetched = await getNotesApi();
+      const fetched = await getNotesApi({
+        search: searchQuery.trim() || undefined,
+        pinned: pinnedOnly ? true : undefined,
+      });
       setNotes(fetched);
       setError(null);
     } catch (err: unknown) {
@@ -39,14 +49,17 @@ const DashboardPage = (): React.JSX.Element => {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [searchQuery, pinnedOnly]);
 
   useEffect(() => {
     let active = true;
 
     const loadInitialNotes = async (): Promise<void> => {
       try {
-        const fetched = await getNotesApi();
+        const fetched = await getNotesApi({
+          search: searchQuery.trim() || undefined,
+          pinned: pinnedOnly ? true : undefined,
+        });
         if (active) {
           setNotes(fetched);
           setError(null);
@@ -67,7 +80,7 @@ const DashboardPage = (): React.JSX.Element => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [searchQuery, pinnedOnly]);
 
   const handleRetry = (): void => {
     setLoading(true);
@@ -86,6 +99,16 @@ const DashboardPage = (): React.JSX.Element => {
       setError(err instanceof ApiError ? err.message : 'Could not move note to trash.');
     } finally {
       setDeletingId(null);
+    }
+  };
+
+  const handleTogglePin = async (note: Note): Promise<void> => {
+    setError(null);
+    try {
+      await updateNoteApi(note.id, { pinned: !note.pinned });
+      await loadNotes();
+    } catch (err: unknown) {
+      setError(err instanceof ApiError ? err.message : 'Could not update pin state.');
     }
   };
 
@@ -167,13 +190,38 @@ const DashboardPage = (): React.JSX.Element => {
       )}
 
       <div className="mt-4 flex flex-col gap-4">
-        <div className="flex items-center justify-between gap-2.5">
-          <h2 className="text-[15px] font-semibold leading-[23px] text-[#2c241b] dark:text-[#f0e8db]">
-            All notes
-          </h2>
-          <span className="text-[12px] font-medium leading-[17px] text-[#6b5b4b] dark:text-[#aa9f8e]">
-            Pinned first
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-[15px] font-semibold leading-[23px] text-[#2c241b] dark:text-[#f0e8db]">
+              All notes
+            </h2>
+            <span className="text-[12px] font-medium leading-[17px] text-[#6b5b4b] dark:text-[#aa9f8e]">
+              Pinned first
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="search"
+              aria-label="Search notes"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search notes..."
+              className="h-[36px] w-48 rounded-[8px] border border-[#d9ccbb] bg-[#fffcf7] px-3 text-[13px] text-[#2c241b] placeholder-[#8c7d6b] focus:border-[#805626] focus:outline-none sm:w-60 dark:border-[#413a30] dark:bg-[#191816] dark:text-[#f0e8db] dark:placeholder-[#aa9f8e] dark:focus:border-[#d6b886]"
+            />
+            <button
+              type="button"
+              aria-pressed={pinnedOnly}
+              onClick={() => setPinnedOnly((prev) => !prev)}
+              className={[
+                'h-[36px] cursor-pointer rounded-[8px] border px-3 text-[12px] font-semibold transition',
+                pinnedOnly
+                  ? 'border-[#805626] bg-[#f1e4d3] text-[#805626] dark:border-[#d6b886] dark:bg-[#352b20] dark:text-[#d6b886]'
+                  : 'border-[#d9ccbb] bg-[#fffcf7] text-[#5e5144] hover:bg-[#f1ebe1] dark:border-[#413a30] dark:bg-[#191816] dark:text-[#c3b9a8] dark:hover:bg-[#2a2620]',
+              ].join(' ')}
+            >
+              Pinned only
+            </button>
+          </div>
         </div>
 
         {loading ? (
@@ -215,7 +263,12 @@ const DashboardPage = (): React.JSX.Element => {
             </Link>
           </div>
         ) : (
-          <NoteList notes={notes} deletingId={deletingId} onDelete={handleMoveToTrash} />
+          <NoteList
+            notes={notes}
+            deletingId={deletingId}
+            onDelete={handleMoveToTrash}
+            onTogglePin={(note) => void handleTogglePin(note)}
+          />
         )}
       </div>
 

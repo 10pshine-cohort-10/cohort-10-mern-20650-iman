@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { createNoteApi } from '../api/notesApi';
 import noteLabelDark from '../assets/figma/note-label-dark.svg';
 import noteLabelLight from '../assets/figma/note-label-light.svg';
-import NoteEditor from '../components/NoteEditor';
+import NoteEditor, { type NoteEditorSubmitOptions } from '../components/NoteEditor';
 import { useTheme } from '../hooks/useTheme';
 import { ApiError } from '../types/api';
 
@@ -15,11 +15,20 @@ const NewNotePage = (): React.JSX.Element => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleCreate = async (title: string, content: string): Promise<void> => {
+  const handleCreate = async (
+    title: string,
+    content: string,
+    options?: NoteEditorSubmitOptions,
+  ): Promise<void> => {
     setSubmitting(true);
     setError(null);
     try {
-      await createNoteApi({ title, content });
+      await createNoteApi({
+        title,
+        content,
+        tags: options?.tags,
+        voiceNote: options?.voiceNote,
+      });
       navigate('/', { replace: true });
     } catch (err: unknown) {
       setError(err instanceof ApiError ? err.message : 'Failed to create note.');

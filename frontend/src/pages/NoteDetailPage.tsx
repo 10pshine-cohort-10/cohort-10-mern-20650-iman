@@ -4,7 +4,7 @@ import { getNoteByIdApi, updateNoteApi } from '../api/notesApi';
 import alertIcon from '../assets/figma/alert-icon.svg';
 import noteLabelDark from '../assets/figma/note-label-dark.svg';
 import noteLabelLight from '../assets/figma/note-label-light.svg';
-import NoteEditor from '../components/NoteEditor';
+import NoteEditor, { type NoteEditorSubmitOptions } from '../components/NoteEditor';
 import { useTheme } from '../hooks/useTheme';
 import { ApiError } from '../types/api';
 import type { Note } from '../types/note';
@@ -53,12 +53,21 @@ const NoteDetailPage = (): React.JSX.Element => {
     };
   }, [id]);
 
-  const handleUpdate = async (title: string, content: string): Promise<void> => {
+  const handleUpdate = async (
+    title: string,
+    content: string,
+    options?: NoteEditorSubmitOptions,
+  ): Promise<void> => {
     if (!id) return;
     setSaving(true);
     setSaveError(null);
     try {
-      await updateNoteApi(id, { title, content });
+      await updateNoteApi(id, {
+        title,
+        content,
+        tags: options?.tags,
+        voiceNote: options?.voiceNote,
+      });
       navigate('/', { replace: true });
     } catch (err: unknown) {
       setSaveError(err instanceof ApiError ? err.message : 'Failed to save changes.');
@@ -151,6 +160,8 @@ const NoteDetailPage = (): React.JSX.Element => {
         key={note.id}
         initialTitle={note.title}
         initialContent={note.content}
+        initialTags={note.tags}
+        initialVoiceNote={note.voiceNote ?? null}
         submitLabel="Save Changes"
         submitting={saving}
         error={saveError}
