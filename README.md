@@ -36,4 +36,10 @@ docker exec -it notes-mongodb mongosh mongodb://localhost:27017/notes_db -u <app
 ```
 An authentication error means the user or password does not match `.env`.
 
-Finally, put the new app password in `MONGODB_URI` in `backend/.env` and restart the backend. It reads the URI only at startup, so a running backend keeps retrying with the old password.
+Then put the app username and password in `MONGODB_URI` in `backend/.env` and restart the backend. It reads the URI only at startup, so a running backend keeps retrying with the old password.
+
+If you changed `MONGO_APP_USER` to a new name, remove the old account once the backend works with the new one and nothing else uses it. In the root shell, `db.getUsers()` lists the users on `notes_db`:
+```js
+use notes_db
+db.dropUser("<old_app_username>")
+```
