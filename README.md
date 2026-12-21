@@ -181,11 +181,13 @@ Verify container status:
 docker compose ps
 ```
 
-**Already have a `mongo-data` volume?** The values above only apply when the volume is first created. A volume created from an earlier `.env.example` still accepts its published password `change_me`. If you don't need the local data, recreate the volume (this deletes it):
+**Already have a `mongo-data` volume?** The values above only apply when the volume is first created. A volume created from an earlier `.env.example` still accepts its published password `change_me`. If you don't need the local data, stop the backend, then recreate the volume (this deletes it):
 ```powershell
 docker compose down -v
 docker compose up -d
 ```
+Start the backend again afterwards. It builds the database indexes, including the notes search index, only at startup.
+
 To keep the data, set up the app user yourself. With the container running, open a root shell:
 ```powershell
 docker exec -it notes-mongodb mongosh -u <root_username> -p
@@ -232,6 +234,7 @@ JWT_SECRET=<your_own_random_secret>
 JWT_EXPIRES_IN=7d
 LOG_LEVEL=info
 ```
+If `MONGO_APP_PASSWORD` contains characters such as `@ : / ? # %`, percent-encode it in `MONGODB_URI` only; `node -e "console.log(encodeURIComponent(process.argv[1]))" "<password>"` prints the encoded form. Keep the raw password in the root `.env` and type the raw password at the `passwordPrompt()` steps.
 
 ### 3. Install & Start Backend Development Server
 ```powershell
