@@ -234,7 +234,7 @@ JWT_SECRET=<your_own_random_secret>
 JWT_EXPIRES_IN=7d
 LOG_LEVEL=info
 ```
-If `MONGO_APP_PASSWORD` contains characters such as `@ : / ? # %`, percent-encode it in `MONGODB_URI` only; `node -e "console.log(encodeURIComponent(process.argv[1]))" "<password>"` prints the encoded form. Keep the raw password in the root `.env` and type the raw password at the `passwordPrompt()` steps.
+If `MONGO_APP_PASSWORD` contains characters such as `@ : / ? # %`, percent-encode it in `MONGODB_URI` only; run `node -e "process.stdin.once('data', (d) => console.log(encodeURIComponent(String(d).split(/\r?\n/)[0])))"`, type the password and press Enter to print the encoded form. This keeps the password out of the command and your shell history. Keep the raw password in the root `.env` and type the raw password at the `passwordPrompt()` steps.
 
 ### 3. Install & Start Backend Development Server
 ```powershell
