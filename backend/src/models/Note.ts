@@ -28,6 +28,7 @@ export interface INote extends Document {
   shareToken?: string;
   isShared: boolean;
   deletedAt: Date | null;
+  lastDeletedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -80,6 +81,11 @@ const noteSchema = new Schema<INote>(
     deletedAt: {
       type: Date,
       default: null,
+    },
+    // Kept after restore so the next trash gets a later deletedAt
+    lastDeletedAt: {
+      type: Date,
+      select: false,
     },
   },
   {
