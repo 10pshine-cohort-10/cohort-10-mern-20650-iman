@@ -5,7 +5,7 @@ import { signupSchema, loginSchema } from "../validations/authValidation.js";
 import { protect, optionalAuth } from "../middleware/auth.js";
 import { requireTrustedOrigin } from "../middleware/csrf.js";
 import { authLimiter } from "../middleware/rateLimiter.js";
-import { requireUserIndexes } from "../config/userIndexes.js";
+import { requireUserIndexes } from "../config/indexes.js";
 
 const router = Router();
 
