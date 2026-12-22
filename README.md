@@ -244,6 +244,15 @@ npm run dev
 ```
 The server will start at `http://localhost:5000` with live reload.
 
+### 4. Configure & Start Frontend Development Server
+In a second terminal, navigate to `frontend/`, copy the environment template so `VITE_API_URL` is configured for `frontend/src/api/client.ts`, and start Vite:
+```powershell
+cd frontend
+cp .env.example .env
+npm run dev
+```
+The frontend will start at `http://localhost:5173`.
+
 ---
 
 ## 🧪 Code Quality & Validation
