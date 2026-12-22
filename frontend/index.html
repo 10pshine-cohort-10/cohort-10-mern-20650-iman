@@ -7,15 +7,16 @@
     <title>frontend</title>
     <script>
       (function () {
+        var stored = null;
         try {
-          var stored = localStorage.getItem('notes_app_theme');
-          var isDark =
-            stored === 'dark' ||
-            (stored !== 'light' &&
-              window.matchMedia &&
-              window.matchMedia('(prefers-color-scheme: dark)').matches);
-          if (isDark) document.documentElement.classList.add('dark');
+          stored = localStorage.getItem('notes_app_theme');
         } catch (e) {}
+        var isDark =
+          stored === 'dark' ||
+          (stored !== 'light' &&
+            window.matchMedia &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (isDark) document.documentElement.classList.add('dark');
       })();
     </script>
   </head>
