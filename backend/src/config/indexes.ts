@@ -1,29 +1,41 @@
 import type { Request, Response, NextFunction } from "express";
-import { Note } from "../models/Note.js";
+import { Note, TRASH_TTL_SECONDS } from "../models/Note.js";
 import { User } from "../models/User.js";
 import { AppError } from "../utils/AppError.js";
 
 let ready = false;
-let noteIndexesReady = false;
+let searchReady = false;
+let trashReady = false;
+
+// Each feature checks only the index it needs, so a failure in another index does not block it.
+const checkNoteIndexes = async (): Promise<void> => {
+  const indexes = await Note.collection.indexes().catch(() => []);
+  searchReady = indexes.some(
+    (index) => index.key._fts === "text" && index.weights?.title && index.weights?.plainText,
+  );
+  // A deletedAt index with a shorter expiry would purge trashed notes early
+  trashReady = indexes.some(
+    (index) =>
+      Object.keys(index.key).join() === "deletedAt" &&
+      index.expireAfterSeconds === TRASH_TTL_SECONDS,
+  );
+};
 
 // Mongoose's autoIndex swallows build errors, so build explicitly and let the caller retry.
-// User and Note indexes are built separately so a failure in one does not block the other.
 export const ensureIndexes = async (): Promise<void> => {
   const [users, notes] = await Promise.allSettled([
     User.createIndexes().then(() => {
       ready = true;
     }),
-    Note.createIndexes().then(() => {
-      noteIndexesReady = true;
-    }),
+    Note.createIndexes(),
   ]);
+  await checkNoteIndexes();
   if (users.status === "rejected") throw users.reason;
   if (notes.status === "rejected") throw notes.reason;
 };
 
-// Search needs the text index, and trash needs the 30-day expiry index. createIndexes fails
-// if an existing index has other options, such as a shorter expiry, so this stays false then.
-export const areNoteIndexesReady = (): boolean => noteIndexesReady;
+export const isSearchReady = (): boolean => searchReady;
+export const isTrashReady = (): boolean => trashReady;
 
 // Without the unique email index, two simultaneous signups could create duplicate accounts.
 export const requireUserIndexes = (_req: Request, _res: Response, next: NextFunction): void => {
