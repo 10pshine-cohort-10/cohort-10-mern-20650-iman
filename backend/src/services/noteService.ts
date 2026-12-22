@@ -4,7 +4,7 @@ import type { INote } from "../models/Note.js";
 import { AppError } from "../utils/AppError.js";
 import { logger } from "../logger/index.js";
 import { htmlToText } from "../utils/htmlToText.js";
-import { areNoteIndexesReady } from "../config/indexes.js";
+import { isSearchReady, isTrashReady } from "../config/indexes.js";
 import type { CreateNoteDTO, UpdateNoteDTO, NoteFilterQuery, NoteResponse } from "../types/note.js";
 
 const assertValidId = (id: string): void => {
@@ -46,7 +46,7 @@ export class NoteService {
   }
 
   public async getNotes(userId: string, filters?: NoteFilterQuery): Promise<NoteResponse[]> {
-    if (filters?.search && !areNoteIndexesReady()) {
+    if (filters?.search && !isSearchReady()) {
       throw new AppError(
         "Search is temporarily unavailable. Please try again shortly.",
         503,
@@ -80,7 +80,7 @@ export class NoteService {
 
   public async softDeleteNote(id: string, userId: string): Promise<void> {
     assertValidId(id);
-    if (!areNoteIndexesReady()) {
+    if (!isTrashReady()) {
       throw new AppError(
         "Trash is temporarily unavailable. Please try again shortly.",
         503,
