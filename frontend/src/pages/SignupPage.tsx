@@ -50,8 +50,8 @@ const SignupPage = (): React.JSX.Element => {
       errors.password = 'Password is required';
     } else if (password.length < 6) {
       errors.password = 'Password must be at least 6 characters';
-    } else if (password.length > 100) {
-      errors.password = 'Password cannot exceed 100 characters';
+    } else if (new TextEncoder().encode(password).length > 72) {
+      errors.password = 'Password cannot exceed 72 bytes (fewer if it uses emoji or accented letters)';
     }
 
     setFieldErrors(errors);
