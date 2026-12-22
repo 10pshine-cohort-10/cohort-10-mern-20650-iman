@@ -103,6 +103,7 @@ noteSchema.index(
   { unique: true, partialFilterExpression: { shareToken: { $type: "string" } } },
 );
 // Trashed notes are purged by MongoDB 30 days after deletedAt
-noteSchema.index({ deletedAt: 1 }, { expireAfterSeconds: 30 * 24 * 60 * 60 });
+export const TRASH_TTL_SECONDS = 30 * 24 * 60 * 60;
+noteSchema.index({ deletedAt: 1 }, { expireAfterSeconds: TRASH_TTL_SECONDS });
 
 export const Note: Model<INote> = mongoose.model<INote>("Note", noteSchema);
