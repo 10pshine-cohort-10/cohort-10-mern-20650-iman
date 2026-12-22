@@ -4,6 +4,7 @@ import type { INote } from "../models/Note.js";
 import { AppError } from "../utils/AppError.js";
 import { logger } from "../logger/index.js";
 import { htmlToText } from "../utils/htmlToText.js";
+import { isNoteSearchReady } from "../config/indexes.js";
 import type { CreateNoteDTO, UpdateNoteDTO, NoteFilterQuery, NoteResponse } from "../types/note.js";
 
 const assertValidId = (id: string): void => {
@@ -45,6 +46,13 @@ export class NoteService {
   }
 
   public async getNotes(userId: string, filters?: NoteFilterQuery): Promise<NoteResponse[]> {
+    if (filters?.search && !isNoteSearchReady()) {
+      throw new AppError(
+        "Search is temporarily unavailable. Please try again shortly.",
+        503,
+        "SERVICE_UNAVAILABLE",
+      );
+    }
     const notes = await this.repo.findActiveByUser(userId, filters);
     return notes.map(toResponse);
   }
