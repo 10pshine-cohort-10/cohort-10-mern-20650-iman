@@ -3,7 +3,7 @@ import app from "./app.js";
 import { env } from "./config/env.js";
 import { logger } from "./logger/index.js";
 import { connectDB, disconnectDB } from "./config/db.js";
-import { ensureUserIndexes } from "./config/userIndexes.js";
+import { ensureIndexes } from "./config/indexes.js";
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 const MAX_RETRY_DELAY_MS = 30_000;
@@ -17,7 +17,7 @@ const connectWithRetry = async (): Promise<void> => {
   for (let attempt = 1, delay = 1000; !isShuttingDown; attempt++) {
     try {
       await connectDB();
-      await ensureUserIndexes();
+      await ensureIndexes();
       return;
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
