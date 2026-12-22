@@ -3,7 +3,7 @@ Cohort 10 — MERN (NodeJS+ReactJS) assignment for Iman Imran
 
 ## Local MongoDB
 
-Copy `.env.example` to `.env` in the repository root and set both passwords, then run `docker compose up -d`.
+Copy `.env.example` to `.env` in the repository root and set both passwords, then run `docker compose up -d`. Wrap the passwords in the root `.env` in single quotes, such as `MONGO_APP_PASSWORD='...'`, so Docker Compose does not treat `$` as a variable.
 
 The credentials in `.env` only apply when the `mongo-data` volume is first created. An earlier `.env.example` published the password `change_me`, so a volume created with it still accepts that password until you fix it.
 
