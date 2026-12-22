@@ -249,6 +249,7 @@ In a second terminal, navigate to `frontend/`, copy the environment template so 
 ```powershell
 cd frontend
 cp .env.example .env
+npm install
 npm run dev
 ```
 The frontend will start at `http://localhost:5173`.
