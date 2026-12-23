@@ -8,8 +8,9 @@ let searchReady = false;
 let trashReady = false;
 
 // Each feature checks only the index it needs, so a failure in another index does not block it.
+// Let transient catalog-read errors propagate so ensureIndexes() retries instead of locking features out.
 const checkNoteIndexes = async (): Promise<void> => {
-  const indexes = await Note.collection.indexes().catch(() => []);
+  const indexes = await Note.collection.indexes();
   searchReady = indexes.some(
     (index) => index.key._fts === "text" && index.weights?.title && index.weights?.plainText,
   );
@@ -23,15 +24,18 @@ const checkNoteIndexes = async (): Promise<void> => {
 
 // Mongoose's autoIndex swallows build errors, so build explicitly and let the caller retry.
 export const ensureIndexes = async (): Promise<void> => {
-  const [users, notes] = await Promise.allSettled([
+  const [users, notes, catalog] = await Promise.allSettled([
     User.createIndexes().then(() => {
       ready = true;
     }),
     Note.createIndexes(),
-  ]);
-  await checkNoteIndexes();
+  ]).then(async ([userResult, noteResult]) => {
+    const catalogResult = await Promise.allSettled([checkNoteIndexes()]);
+    return [userResult, noteResult, catalogResult[0]] as const;
+  });
   if (users.status === "rejected") throw users.reason;
   if (notes.status === "rejected") throw notes.reason;
+  if (catalog.status === "rejected") throw catalog.reason;
 };
 
 export const isSearchReady = (): boolean => searchReady;
