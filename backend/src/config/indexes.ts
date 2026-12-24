@@ -24,18 +24,16 @@ const checkNoteIndexes = async (): Promise<void> => {
 
 // Mongoose's autoIndex swallows build errors, so build explicitly and let the caller retry.
 export const ensureIndexes = async (): Promise<void> => {
-  const [users, notes, catalog] = await Promise.allSettled([
+  const [users, notes] = await Promise.allSettled([
     User.createIndexes().then(() => {
       ready = true;
     }),
     Note.createIndexes(),
-  ]).then(async ([userResult, noteResult]) => {
-    const catalogResult = await Promise.allSettled([checkNoteIndexes()]);
-    return [userResult, noteResult, catalogResult[0]] as const;
-  });
+  ]);
+  // Checked even after a failed build, so a feature whose index exists still opens
+  await checkNoteIndexes();
   if (users.status === "rejected") throw users.reason;
   if (notes.status === "rejected") throw notes.reason;
-  if (catalog.status === "rejected") throw catalog.reason;
 };
 
 export const isSearchReady = (): boolean => searchReady;
