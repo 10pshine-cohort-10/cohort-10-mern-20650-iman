@@ -48,7 +48,7 @@ describe("errorHandler over HTTP", () => {
   });
 
   it("returns 413 PAYLOAD_TOO_LARGE for a body over the parser limit", async () => {
-    const res = await postJson(JSON.stringify({ text: "x".repeat(200 * 1024) }));
+    const res = await postJson(JSON.stringify({ text: "x".repeat(4 * 1024 * 1024) }));
     const body = (await res.json()) as ErrorBody;
     assert.equal(res.status, 413);
     assert.equal(body.error.code, "PAYLOAD_TOO_LARGE");
