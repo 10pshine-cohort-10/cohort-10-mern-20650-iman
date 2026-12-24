@@ -34,10 +34,9 @@ const Navbar = (): React.JSX.Element => {
     setMenuOpen(false);
     try {
       await logout();
-    } catch {
-      // Local auth state is already cleared on logout failure
-    } finally {
       navigate('/login', { replace: true });
+    } catch {
+      window.alert('Could not sign out. Check your connection and try again.');
     }
   };
 
