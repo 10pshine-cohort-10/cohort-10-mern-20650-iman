@@ -186,7 +186,7 @@ docker compose ps
 docker compose down -v
 docker compose up -d
 ```
-Start the backend again afterwards. It builds the database indexes, including the notes search index, only at startup.
+The backend builds the database indexes, including the notes search index, only at startup, so start it in step 3 after this.
 
 To keep the data, stop the backend, then start MongoDB with automatic purging switched off and no published port, so notes already in trash are not deleted and nothing else can connect while you check the volume:
 ```powershell
@@ -208,9 +208,10 @@ If that prints `null`, create the user:
 ```js
 db.createUser({ user: "<app_username>", pwd: passwordPrompt(), roles: [{ role: "readWrite", db: "notes_db" }] })
 ```
-Otherwise, set its password to match `.env`:
+Otherwise, reset both its password and its roles, so it ends up with only `readWrite` on `notes_db`, then check that `roles` lists nothing else:
 ```js
-db.changeUserPassword("<app_username>", passwordPrompt())
+db.updateUser("<app_username>", { pwd: passwordPrompt(), roles: [{ role: "readWrite", db: "notes_db" }] })
+db.getUser("<app_username>").roles
 ```
 If the root password was ever a placeholder such as `change_me`, change it too:
 ```js
@@ -227,7 +228,7 @@ When prompted, enter the passwords from `.env`. Then type `exit` and check that 
 ```powershell
 docker exec -it notes-mongodb mongosh mongodb://localhost:27017/notes_db -u <app_username> -p --authenticationDatabase notes_db --eval "db.notes.countDocuments()"
 ```
-It should print a number. An authentication error means the user or password does not match `.env`. Finally, switch back to the normal container, which purges trash again, and start the backend so it rebuilds any index you dropped:
+It should print a number. An authentication error means the user or password does not match `.env`. Finally, switch back to the normal container, which purges trash again. The backend rebuilds any index you dropped when you start it in step 3:
 ```powershell
 docker stop notes-mongodb
 docker compose up -d
