@@ -3,7 +3,7 @@ import app from "./app.js";
 import { env } from "./config/env.js";
 import { logger } from "./logger/index.js";
 import { connectDB, disconnectDB } from "./config/db.js";
-import { ensureUserIndexes } from "./config/userIndexes.js";
+import { ensureIndexes } from "./config/indexes.js";
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 const MAX_RETRY_DELAY_MS = 30_000;
@@ -17,7 +17,7 @@ const connectWithRetry = async (): Promise<void> => {
   for (let attempt = 1, delay = 1000; !isShuttingDown; attempt++) {
     try {
       await connectDB();
-      await ensureUserIndexes();
+      await ensureIndexes();
       return;
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
@@ -75,15 +75,13 @@ process.on("unhandledRejection", (reason: unknown) => {
 process.on("SIGTERM", () => shutdown("SIGTERM", 0));
 process.on("SIGINT", () => shutdown("SIGINT", 0));
 
-const listenHost = env.nodeEnv === "production" ? "0.0.0.0" : "127.0.0.1";
-
-const server = app.listen(env.port, listenHost, (err?: Error) => {
+const server = app.listen(env.port, env.host, (err?: Error) => {
   if (err) {
-    logger.fatal({ err }, `Failed to bind ${listenHost}:${env.port}`);
+    logger.fatal({ err }, `Failed to bind ${env.host}:${env.port}`);
     shutdown("listenError", 1);
     return;
   }
-  logger.info(`Server listening on ${listenHost}:${env.port} [${env.nodeEnv}]`);
+  logger.info(`Server listening on ${env.host}:${env.port} [${env.nodeEnv}]`);
 });
 
 void connectWithRetry();
