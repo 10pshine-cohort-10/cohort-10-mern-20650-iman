@@ -68,7 +68,7 @@ const NoteCard = ({
         )}
 
         {(note.tags.length > 0 || note.voiceNote) && (
-          <div className="mt-auto flex flex-wrap gap-[5px] pt-1">
+          <div className="flex flex-wrap gap-[5px]">
             {note.voiceNote && (
               <span className="rounded-[5px] bg-[#f1e4d3] px-[7px] py-[3px] text-[11px] font-semibold leading-[15px] text-[#805626] dark:bg-[#352b20] dark:text-[#d6b886]">
                 Voice memo
