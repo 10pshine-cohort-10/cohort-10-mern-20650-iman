@@ -12,8 +12,9 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
   const [loading, setLoading] = useState<boolean>(true);
   // Bumped by login, signup and logout so an older getMe response cannot overwrite them
   const sessionVersion = useRef(0);
-  // Bumped by logout, so a sign-in that finishes after it cannot bring the session back
-  const logoutCount = useRef(0);
+  // Sign-in, signup and logout run one at a time in click order, so a logout always
+  // lands after any earlier sign-in and its cookie
+  const pending = useRef<Promise<unknown>>(Promise.resolve());
 
   const setSession = useCallback((nextUser: User | null): void => {
     sessionVersion.current += 1;
@@ -61,23 +62,24 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
     };
   }, []);
 
+  const inOrder = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
+    const result = pending.current.then(task);
+    pending.current = result.catch(() => undefined);
+    return result;
+  }, []);
+
   const startSession = useCallback(
-    async (request: () => Promise<User>, fallbackMessage: string): Promise<User> => {
-      const logoutsBefore = logoutCount.current;
-      try {
-        const nextUser = await request();
-        if (logoutsBefore !== logoutCount.current) {
-          // The server set a new cookie after the user signed out, so clear it again
-          await logoutApi();
-          throw new Error('You signed out before this finished. Please sign in again.');
+    (request: () => Promise<User>, fallbackMessage: string): Promise<User> =>
+      inOrder(async () => {
+        try {
+          const nextUser = await request();
+          setSession(nextUser);
+          return nextUser;
+        } catch (error: unknown) {
+          throw error instanceof Error ? error : new Error(fallbackMessage);
         }
-        setSession(nextUser);
-        return nextUser;
-      } catch (error: unknown) {
-        throw error instanceof Error ? error : new Error(fallbackMessage);
-      }
-    },
-    [setSession],
+      }),
+    [inOrder, setSession],
   );
 
   const login = useCallback(
@@ -92,11 +94,14 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
   );
 
   // Only clear the session once the server has cleared the cookie; callers handle failures
-  const logout = useCallback(async (): Promise<void> => {
-    logoutCount.current += 1;
-    await logoutApi();
-    setSession(null);
-  }, [setSession]);
+  const logout = useCallback(
+    (): Promise<void> =>
+      inOrder(async () => {
+        await logoutApi();
+        setSession(null);
+      }),
+    [inOrder, setSession],
+  );
 
   return (
     <AuthContext.Provider value={{ user, loading, login, signup, logout, refreshUser }}>
