@@ -64,8 +64,9 @@ export class NoteRepository {
   public restore(id: string, userId: string): Promise<INote | null> {
     return Note.findOneAndUpdate(
       { ...ownedBy(id, userId), deletedAt: { $ne: null } },
-      { $set: { deletedAt: null } },
-      { returnDocument: "after" },
+      // Remember this trash time, also for notes trashed before lastDeletedAt existed
+      [{ $set: { deletedAt: null, lastDeletedAt: { $max: ["$lastDeletedAt", "$deletedAt"] } } }],
+      { returnDocument: "after", updatePipeline: true },
     ).exec();
   }
 

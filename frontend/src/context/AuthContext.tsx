@@ -12,6 +12,8 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
   const [loading, setLoading] = useState<boolean>(true);
   // Bumped by login, signup and logout so an older getMe response cannot overwrite them
   const sessionVersion = useRef(0);
+  // Bumped by logout, so a sign-in that finishes after it cannot bring the session back
+  const logoutCount = useRef(0);
 
   const setSession = useCallback((nextUser: User | null): void => {
     sessionVersion.current += 1;
@@ -59,28 +61,39 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
     };
   }, []);
 
-  const login = useCallback(async (payload: LoginPayload): Promise<User> => {
-    try {
-      const loggedInUser = await loginApi(payload);
-      setSession(loggedInUser);
-      return loggedInUser;
-    } catch (error: unknown) {
-      throw error instanceof Error ? error : new Error('Login failed');
-    }
-  }, [setSession]);
+  const startSession = useCallback(
+    async (request: () => Promise<User>, fallbackMessage: string): Promise<User> => {
+      const logoutsBefore = logoutCount.current;
+      try {
+        const nextUser = await request();
+        if (logoutsBefore !== logoutCount.current) {
+          // The server set a new cookie after the user signed out, so clear it again
+          await logoutApi();
+          throw new Error('You signed out before this finished. Please sign in again.');
+        }
+        setSession(nextUser);
+        return nextUser;
+      } catch (error: unknown) {
+        throw error instanceof Error ? error : new Error(fallbackMessage);
+      }
+    },
+    [setSession],
+  );
 
-  const signup = useCallback(async (payload: SignupPayload): Promise<User> => {
-    try {
-      const createdUser = await signupApi(payload);
-      setSession(createdUser);
-      return createdUser;
-    } catch (error: unknown) {
-      throw error instanceof Error ? error : new Error('Signup failed');
-    }
-  }, [setSession]);
+  const login = useCallback(
+    (payload: LoginPayload): Promise<User> => startSession(() => loginApi(payload), 'Login failed'),
+    [startSession],
+  );
+
+  const signup = useCallback(
+    (payload: SignupPayload): Promise<User> =>
+      startSession(() => signupApi(payload), 'Signup failed'),
+    [startSession],
+  );
 
   // Only clear the session once the server has cleared the cookie; callers handle failures
   const logout = useCallback(async (): Promise<void> => {
+    logoutCount.current += 1;
     await logoutApi();
     setSession(null);
   }, [setSession]);
