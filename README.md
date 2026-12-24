@@ -188,10 +188,10 @@ docker compose up -d
 ```
 Start the backend again afterwards. It builds the database indexes, including the notes search index, only at startup.
 
-To keep the data, first start MongoDB with automatic purging switched off, so notes already in trash are not deleted while you check the volume:
+To keep the data, stop the backend, then start MongoDB with automatic purging switched off and no published port, so notes already in trash are not deleted and nothing else can connect while you check the volume:
 ```powershell
 docker compose down
-docker compose run -d --rm --name notes-mongodb --service-ports mongodb mongod --setParameter ttlMonitorEnabled=false
+docker compose run -d --rm --name notes-mongodb mongodb mongod --setParameter ttlMonitorEnabled=false
 ```
 Then set up the app user yourself. Open a root shell:
 ```powershell
@@ -217,7 +217,7 @@ If the root password was ever a placeholder such as `change_me`, change it too:
 use admin
 db.changeUserPassword("<root_username>", passwordPrompt())
 ```
-Then list the notes indexes. Drop any `deletedAt` index whose `expireAfterSeconds` is not `2592000` (30 days) or that has a `partialFilterExpression`, and any text index with extra key fields; the backend creates the right ones at startup:
+Then list the notes indexes. Drop any `deletedAt` index whose `expireAfterSeconds` is not `2592000` (30 days) or that has a `partialFilterExpression`, and any text index with extra key fields or a `partialFilterExpression`; the backend creates the right ones at startup:
 ```js
 use notes_db
 db.notes.getIndexes()
@@ -227,7 +227,7 @@ When prompted, enter the passwords from `.env`. Then type `exit` and check that 
 ```powershell
 docker exec -it notes-mongodb mongosh mongodb://localhost:27017/notes_db -u <app_username> -p --authenticationDatabase notes_db --eval "db.notes.countDocuments()"
 ```
-It should print a number. An authentication error means the user or password does not match `.env`. Finally, switch back to the normal container, which purges trash again:
+It should print a number. An authentication error means the user or password does not match `.env`. Finally, switch back to the normal container, which purges trash again, and start the backend so it rebuilds any index you dropped:
 ```powershell
 docker stop notes-mongodb
 docker compose up -d
