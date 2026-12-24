@@ -8,8 +8,9 @@ let searchReady = false;
 let trashReady = false;
 
 // Each feature checks only the index it needs, so a failure in another index does not block it.
+// Let transient catalog-read errors propagate so ensureIndexes() retries instead of locking features out.
 const checkNoteIndexes = async (): Promise<void> => {
-  const indexes = await Note.collection.indexes().catch(() => []);
+  const indexes = await Note.collection.indexes();
   searchReady = indexes.some(
     (index) => index.key._fts === "text" && index.weights?.title && index.weights?.plainText,
   );
@@ -29,6 +30,7 @@ export const ensureIndexes = async (): Promise<void> => {
     }),
     Note.createIndexes(),
   ]);
+  // Checked even after a failed build, so a feature whose index exists still opens
   await checkNoteIndexes();
   if (users.status === "rejected") throw users.reason;
   if (notes.status === "rejected") throw notes.reason;
