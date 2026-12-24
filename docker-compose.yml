@@ -3,18 +3,35 @@ services:
     image: mongo:7.0
     container_name: notes-mongodb
     restart: unless-stopped
+    # Refuse the password published in an earlier .env.example
+    entrypoint:
+      - bash
+      - -c
+      - |
+        if [ "$$MONGO_INITDB_ROOT_PASSWORD" = change_me ]; then
+          echo "MONGO_ROOT_PASSWORD is the old example value. Set a new one in .env." >&2
+          exit 1
+        fi
+        exec docker-entrypoint.sh "$$@"
+      - bash
+    command: ['mongod']
     ports:
       # Bind to localhost only to prevent external network exposure (CWE-668)
       - '127.0.0.1:27017:27017'
     environment:
-      # Credentials come from the root .env (no committed fallback for the password).
-      # Changing them does not update an existing mongo-data volume; rotate the root
-      # password inside the container or recreate the volume.
+      # Credentials come from the root .env (no committed fallback for the passwords).
+      # They only apply to a new mongo-data volume. For an existing one, either recreate
+      # it, or sign in to MongoDB as root and:
+      #   - create MONGO_APP_USER on notes_db with the readWrite role, if it is missing
+      #   - change the root password, if it was ever the old example value change_me
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USER:-admin}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?MONGO_ROOT_PASSWORD must be set in .env}
       MONGO_INITDB_DATABASE: notes_db
+      MONGO_APP_USER: ${MONGO_APP_USER:-notes_app}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?MONGO_APP_PASSWORD must be set in .env}
     volumes:
       - mongo-data:/data/db
+      - ./docker/mongo-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ['CMD', 'mongosh', '--eval', "db.adminCommand('ping')"]
       interval: 10s

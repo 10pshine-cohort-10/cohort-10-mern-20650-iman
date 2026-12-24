@@ -5,6 +5,8 @@ dotenv.config();
 export interface EnvConfig {
   nodeEnv: "development" | "production" | "test";
   port: number;
+  host: string;
+  trustProxy: false | number | string | string[];
   clientUrl: string;
   mongodbUri: string;
   jwtSecret: string;
@@ -61,8 +63,9 @@ const parseJwtExpiresIn = (raw = "7d"): { value: string; ms: number } => {
     throw new Error(`JWT_EXPIRES_IN must be a duration like 15m, 12h or 7d, got "${raw}".`);
   }
   const ms = Number(match[1]) * DURATION_UNIT_MS[match[2]];
-  if (!Number.isSafeInteger(ms)) {
-    throw new Error(`JWT_EXPIRES_IN duration "${raw}" exceeds safe integer millisecond range.`);
+  // The auth cookie expires at now + ms, which must be a date JavaScript can represent
+  if (Number.isNaN(new Date(Date.now() + ms).getTime())) {
+    throw new Error(`JWT_EXPIRES_IN duration "${raw}" is too long for a cookie expiry date.`);
   }
   return { value, ms };
 };
@@ -75,11 +78,32 @@ const resolveMongoUri = (): string => {
   return uri;
 };
 
+const parseTrustProxy = (raw = ""): EnvConfig["trustProxy"] => {
+  const value = raw.trim();
+  if (!value || value.toLowerCase() === "false") return false;
+  if (value.toLowerCase() === "true") {
+    throw new Error(
+      'TRUST_PROXY cannot be "true" (unrestricted). Specify a hop count or trusted proxy address/CIDR.',
+    );
+  }
+  if (/^\d+$/.test(value)) {
+    return Number(value);
+  }
+  const entries = value
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  return entries.length === 1 ? entries[0] : entries;
+};
+
 const parsedJwtExpiresIn = parseJwtExpiresIn(process.env.JWT_EXPIRES_IN || undefined);
 
 export const env: EnvConfig = {
   nodeEnv,
   port: parsePort(process.env.PORT),
+  // Loopback unless HOST is set, e.g. HOST=0.0.0.0 behind an HTTPS proxy
+  host: process.env.HOST?.trim() || "127.0.0.1",
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
   clientUrl: process.env.CLIENT_URL || "http://localhost:5173",
   mongodbUri: resolveMongoUri(),
   jwtSecret: resolveJwtSecret(),
