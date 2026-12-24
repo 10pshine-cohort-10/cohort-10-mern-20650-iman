@@ -6,9 +6,13 @@ const THEME_STORAGE_KEY = 'notes_app_theme';
 const getInitialTheme = (): Theme => {
   if (typeof window === 'undefined') return 'light';
 
-  const storedTheme = localStorage.getItem(THEME_STORAGE_KEY);
-  if (storedTheme === 'light' || storedTheme === 'dark') {
-    return storedTheme;
+  try {
+    const storedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+    if (storedTheme === 'light' || storedTheme === 'dark') {
+      return storedTheme;
+    }
+  } catch {
+    // Storage access can fail in restricted contexts; fall back to system preference
   }
 
   // Default to system preference
@@ -29,7 +33,11 @@ export const ThemeProvider = ({ children }: ThemeProviderProps): React.JSX.Eleme
     } else {
       root.classList.remove('dark');
     }
-    localStorage.setItem(THEME_STORAGE_KEY, theme);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Preserve in-memory theme if storage write is blocked
+    }
   }, [theme]);
 
   const toggleTheme = (): void => {

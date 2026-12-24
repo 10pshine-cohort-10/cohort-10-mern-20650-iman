@@ -44,5 +44,7 @@ export const restoreNoteApi = (id: string): Promise<Note> =>
     .post<ApiSuccessResponse<SingleNoteResponse>>(`/api/notes/${id}/restore`)
     .then((response) => response.data.data.note);
 
-export const permanentDeleteNoteApi = (id: string): Promise<void> =>
-  client.delete(`/api/notes/${id}/permanent`).then(() => undefined);
+export const permanentDeleteNoteApi = (note: Note): Promise<void> =>
+  client
+    .delete(`/api/notes/${note.id}/permanent`, { params: { deletedAt: note.deletedAt } })
+    .then(() => undefined);

@@ -4,6 +4,7 @@ import type { INote } from "../models/Note.js";
 import { AppError } from "../utils/AppError.js";
 import { logger } from "../logger/index.js";
 import { htmlToText } from "../utils/htmlToText.js";
+import { isSearchReady, isTrashReady } from "../config/indexes.js";
 import type { CreateNoteDTO, UpdateNoteDTO, NoteFilterQuery, NoteResponse } from "../types/note.js";
 
 const assertValidId = (id: string): void => {
@@ -45,6 +46,13 @@ export class NoteService {
   }
 
   public async getNotes(userId: string, filters?: NoteFilterQuery): Promise<NoteResponse[]> {
+    if (filters?.search && !isSearchReady()) {
+      throw new AppError(
+        "Search is temporarily unavailable. Please try again shortly.",
+        503,
+        "SERVICE_UNAVAILABLE",
+      );
+    }
     const notes = await this.repo.findActiveByUser(userId, filters);
     return notes.map(toResponse);
   }
@@ -72,6 +80,13 @@ export class NoteService {
 
   public async softDeleteNote(id: string, userId: string): Promise<void> {
     assertValidId(id);
+    if (!isTrashReady()) {
+      throw new AppError(
+        "Trash is temporarily unavailable. Please try again shortly.",
+        503,
+        "SERVICE_UNAVAILABLE",
+      );
+    }
     const note = await this.repo.softDelete(id, userId);
     if (!note) throw notFound();
 
@@ -94,9 +109,9 @@ export class NoteService {
     return toResponse(note);
   }
 
-  public async permanentlyDeleteNote(id: string, userId: string): Promise<void> {
+  public async permanentlyDeleteNote(id: string, userId: string, deletedAt: Date): Promise<void> {
     assertValidId(id);
-    const deleted = await this.repo.permanentlyDelete(id, userId);
+    const deleted = await this.repo.permanentlyDelete(id, userId, deletedAt);
     if (!deleted) throw notFound();
 
     logger.info(
