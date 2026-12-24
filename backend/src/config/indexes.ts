@@ -11,11 +11,17 @@ let trashReady = false;
 // Let transient catalog-read errors propagate so ensureIndexes() retries instead of locking features out.
 const checkNoteIndexes = async (): Promise<void> => {
   const indexes = await Note.collection.indexes();
-  searchReady = indexes.some(
-    (index) => index.key._fts === "text" && index.weights?.title && index.weights?.plainText,
+  // Only a plain index covers every note: a partial filter or extra key fields would leave
+  // some notes out of search or out of the automatic purge
+  const plain = indexes.filter((index) => !index.partialFilterExpression);
+  searchReady = plain.some(
+    (index) =>
+      Object.keys(index.key).join() === "_fts,_ftsx" &&
+      index.weights?.title &&
+      index.weights?.plainText,
   );
   // A deletedAt index with a shorter expiry would purge trashed notes early
-  trashReady = indexes.some(
+  trashReady = plain.some(
     (index) =>
       Object.keys(index.key).join() === "deletedAt" &&
       index.expireAfterSeconds === TRASH_TTL_SECONDS,
