@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { getMeApi, loginApi, logoutApi, signupApi } from '../api/authApi';
 import { AuthContext } from './authContextDef';
+import { ApiError } from '../types/api';
 import type { LoginPayload, SignupPayload, User } from '../types/auth';
 
 interface AuthProviderProps {
@@ -81,6 +82,31 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
       }),
     [inOrder, setSession],
   );
+
+  // Another tab may have signed in as someone else or signed out, so re-check on focus
+  useEffect(() => {
+    const recheck = async (): Promise<void> => {
+      const version = sessionVersion.current;
+      try {
+        const currentUser = await getMeApi();
+        if (version === sessionVersion.current) setUser(currentUser);
+      } catch (error: unknown) {
+        // A network blip should not sign the user out; only a rejected session does
+        if (
+          error instanceof ApiError &&
+          error.status === 401 &&
+          version === sessionVersion.current
+        ) {
+          setUser(null);
+        }
+      }
+    };
+    const onFocus = (): void => {
+      void recheck();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, []);
 
   const login = useCallback(
     (payload: LoginPayload): Promise<User> => startSession(() => loginApi(payload), 'Login failed'),

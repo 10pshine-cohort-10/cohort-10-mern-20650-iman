@@ -39,6 +39,12 @@ export const noteFilterSchema = z.object({
   search: z.string().trim().optional(),
 });
 
-export const permanentDeleteSchema = z.object({
+// Restore and permanent delete name the trash entry they act on, as returned by the trash list
+export const trashEntrySchema = z.object({
   deletedAt: z.iso.datetime().transform((value) => new Date(value)),
+});
+
+// Moving to trash names the version of the note the client saw
+export const softDeleteSchema = z.object({
+  updatedAt: z.iso.datetime().transform((value) => new Date(value)),
 });

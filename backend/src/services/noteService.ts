@@ -78,7 +78,7 @@ export class NoteService {
     return toResponse(note);
   }
 
-  public async softDeleteNote(id: string, userId: string): Promise<void> {
+  public async softDeleteNote(id: string, userId: string, updatedAt: Date): Promise<void> {
     assertValidId(id);
     if (!isTrashReady()) {
       throw new AppError(
@@ -87,8 +87,18 @@ export class NoteService {
         "SERVICE_UNAVAILABLE",
       );
     }
-    const note = await this.repo.softDelete(id, userId);
-    if (!note) throw notFound();
+    const note = await this.repo.softDelete(id, userId, updatedAt);
+    if (!note) {
+      // Still active but edited or restored since the client loaded it, e.g. a delayed retry
+      if (await this.repo.findActiveById(id, userId)) {
+        throw new AppError(
+          "This note changed since you opened it. Refresh and try again.",
+          409,
+          "NOTE_CHANGED",
+        );
+      }
+      throw notFound();
+    }
 
     logger.info({ noteId: id, userId, event: "note.trashed" }, "Note moved to trash");
   }
@@ -98,9 +108,9 @@ export class NoteService {
     return notes.map(toResponse);
   }
 
-  public async restoreNote(id: string, userId: string): Promise<NoteResponse> {
+  public async restoreNote(id: string, userId: string, deletedAt: Date): Promise<NoteResponse> {
     assertValidId(id);
-    const note = await this.repo.restore(id, userId);
+    const note = await this.repo.restore(id, userId, deletedAt);
     if (!note) {
       throw new AppError("Note not found in trash", 404, "NOTE_NOT_IN_TRASH");
     }

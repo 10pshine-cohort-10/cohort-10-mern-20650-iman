@@ -17,8 +17,12 @@ export interface NoteFilterQuery {
   search?: string;
 }
 
-export interface PermanentDeleteQuery {
+export interface TrashEntryQuery {
   deletedAt: Date;
+}
+
+export interface SoftDeleteQuery {
+  updatedAt: Date;
 }
 
 export interface NoteResponse {
