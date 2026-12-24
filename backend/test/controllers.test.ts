@@ -121,7 +121,10 @@ describe("Controllers", () => {
 
       const controller = new NoteController(noteService);
       const { res, statusStub, jsonStub } = createMockRes();
-      const req = { user: { id: "u1" }, body: { title: "Test", content: "<p>Body</p>" } } as Request;
+      const req = {
+        user: { id: "u1" },
+        body: { title: "Test", content: "<p>Body</p>" },
+      } as Request;
 
       await controller.create(req, res, (() => undefined) as NextFunction);
 
@@ -168,8 +171,13 @@ describe("Controllers", () => {
       await controller.restore(req, restoreMock.res, (() => undefined) as NextFunction);
       expect(restoreMock.jsonStub.firstCall.args[0].success).to.equal(true);
 
+      const deletedAt = new Date();
       const deleteMock = createMockRes();
+      Object.assign(deleteMock.res, { locals: { query: { deletedAt } } });
       await controller.permanentDelete(req, deleteMock.res, (() => undefined) as NextFunction);
+      expect(
+        noteService.permanentlyDeleteNote.calledOnceWithExactly("n1", "u1", deletedAt),
+      ).to.equal(true);
       expect(deleteMock.jsonStub.firstCall.args[0].success).to.equal(true);
     });
 

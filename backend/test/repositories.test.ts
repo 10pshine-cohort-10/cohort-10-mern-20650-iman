@@ -107,13 +107,20 @@ describe("Repositories", () => {
       expect((findOneStub.firstCall.args[0] as Record<string, unknown>).deletedAt).to.equal(null);
     });
 
-    it("softDelete sets deletedAt date on active note", async () => {
+    it("softDelete sets a deletedAt later than the previous trash on an active note", async () => {
       const execStub = sinon.stub().resolves(null);
       const stub = sinon.stub(Note, "findOneAndUpdate").returns({ exec: execStub } as never);
 
       await repo.softDelete(noteId, userId);
-      const updateArg = stub.firstCall.args[1] as { $set: { deletedAt: Date } };
-      expect(updateArg.$set.deletedAt).to.be.instanceOf(Date);
+      const [filter, pipeline, options] = stub.firstCall.args as unknown as [
+        { deletedAt: null },
+        { $set: Record<string, unknown> }[],
+        { updatePipeline: boolean },
+      ];
+      expect(filter.deletedAt).to.equal(null);
+      expect(pipeline[0].$set.deletedAt).to.have.property("$max").that.includes("$$NOW");
+      expect(pipeline[1].$set.lastDeletedAt).to.equal("$deletedAt");
+      expect(options.updatePipeline).to.equal(true);
     });
 
     it("restore sets deletedAt back to null on trashed note", async () => {

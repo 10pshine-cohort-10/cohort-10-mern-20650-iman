@@ -8,6 +8,9 @@ import { UserRepository } from "../src/repositories/userRepository.js";
 import { NoteRepository } from "../src/repositories/noteRepository.js";
 import { htmlToText } from "../src/utils/htmlToText.js";
 import { AppError } from "../src/utils/AppError.js";
+import { ensureIndexes } from "../src/config/indexes.js";
+import { Note, TRASH_TTL_SECONDS } from "../src/models/Note.js";
+import { User } from "../src/models/User.js";
 
 describe("Services", () => {
   afterEach(() => {
@@ -186,10 +189,11 @@ describe("Services", () => {
       noteRepo.permanentlyDelete.resolves(true);
       const service = new NoteService(noteRepo);
 
-      await service.permanentlyDeleteNote(noteId.toString(), userId);
-      expect(noteRepo.permanentlyDelete.calledOnceWithExactly(noteId.toString(), userId)).to.equal(
-        true,
-      );
+      const deletedAt = new Date();
+      await service.permanentlyDeleteNote(noteId.toString(), userId, deletedAt);
+      expect(
+        noteRepo.permanentlyDelete.calledOnceWithExactly(noteId.toString(), userId, deletedAt),
+      ).to.equal(true);
     });
 
     it("getNotes returns mapped active notes", async () => {
@@ -227,6 +231,14 @@ describe("Services", () => {
     });
 
     it("softDeleteNote trashes note and throws 404 if missing", async () => {
+      // Trash is refused until the 30-day expiry index is confirmed
+      sinon.stub(User, "createIndexes").resolves();
+      sinon.stub(Note, "createIndexes").resolves();
+      sinon
+        .stub(Note.collection, "indexes")
+        .resolves([{ key: { deletedAt: 1 }, expireAfterSeconds: TRASH_TTL_SECONDS }] as never);
+      await ensureIndexes();
+
       const noteRepo = sinon.createStubInstance(NoteRepository);
       noteRepo.softDelete.resolves(makeNoteDoc() as never);
       const service = new NoteService(noteRepo);
