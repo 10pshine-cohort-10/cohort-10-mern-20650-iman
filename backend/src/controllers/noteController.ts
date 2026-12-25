@@ -50,8 +50,8 @@ export class NoteController {
 
   public softDelete = asyncHandler(async (req: Request, res: Response) => {
     const { updatedAt } = res.locals.query as SoftDeleteQuery;
-    await this.service.softDeleteNote(noteIdOf(req), userIdOf(req), updatedAt);
-    res.json({ success: true, message: "Note moved to trash successfully" });
+    const note = await this.service.softDeleteNote(noteIdOf(req), userIdOf(req), updatedAt);
+    res.json({ success: true, message: "Note moved to trash successfully", data: { note } });
   });
 
   public listTrash = asyncHandler(async (req: Request, res: Response) => {

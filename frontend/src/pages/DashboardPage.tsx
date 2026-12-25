@@ -1,60 +1,55 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getNotesApi, restoreNoteApi, softDeleteNoteApi } from '../api/notesApi';
 import NoteList from '../components/NoteList';
 import { ApiError } from '../types/api';
 import type { Note } from '../types/note';
 
-interface TrashToast {
-  noteId: string;
-  title: string;
-}
-
 const DashboardPage = (): React.JSX.Element => {
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [toast, setToast] = useState<TrashToast | null>(null);
+  const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
+  const [toast, setToast] = useState<Note | null>(null);
   const [restoring, setRestoring] = useState(false);
+  // Bumped by every load and every trash, so a list request sent earlier cannot bring
+  // back a note that was just moved to trash
+  const listVersion = useRef(0);
 
   const loadNotes = useCallback(async (): Promise<void> => {
+    const version = ++listVersion.current;
     try {
       const fetched = await getNotesApi();
+      if (version !== listVersion.current) return;
       setNotes(fetched);
       setError(null);
     } catch (err: unknown) {
+      if (version !== listVersion.current) return;
       setError(err instanceof ApiError ? err.message : 'Failed to load your notes.');
-    } finally {
-      setLoading(false);
     }
+    setLoading(false);
   }, []);
 
   useEffect(() => {
-    let active = true;
+    const version = ++listVersion.current;
 
     const loadInitialNotes = async (): Promise<void> => {
       try {
         const fetched = await getNotesApi();
-        if (active) {
-          setNotes(fetched);
-          setError(null);
-        }
+        if (version !== listVersion.current) return;
+        setNotes(fetched);
+        setError(null);
       } catch (err: unknown) {
-        if (active) {
-          setError(err instanceof ApiError ? err.message : 'Failed to load your notes.');
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
+        if (version !== listVersion.current) return;
+        setError(err instanceof ApiError ? err.message : 'Failed to load your notes.');
       }
+      setLoading(false);
     };
 
     void loadInitialNotes();
 
     return () => {
-      active = false;
+      listVersion.current += 1;
     };
   }, []);
 
@@ -65,26 +60,34 @@ const DashboardPage = (): React.JSX.Element => {
   };
 
   const handleMoveToTrash = async (note: Note): Promise<void> => {
-    setDeletingId(note.id);
+    if (pendingIds.has(note.id)) return;
+    setPendingIds((prev) => new Set(prev).add(note.id));
     setError(null);
     try {
-      await softDeleteNoteApi(note.id);
+      const trashed = await softDeleteNoteApi(note);
+      listVersion.current += 1;
       setNotes((prev) => prev.filter((item) => item.id !== note.id));
-      setToast({ noteId: note.id, title: note.title });
+      setToast(trashed);
     } catch (err: unknown) {
       setError(err instanceof ApiError ? err.message : 'Could not move note to trash.');
     } finally {
-      setDeletingId(null);
+      setPendingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(note.id);
+        return next;
+      });
     }
   };
 
   const handleUndoTrash = async (): Promise<void> => {
-    if (!toast || restoring) return;
+    const trashed = toast;
+    if (!trashed || restoring) return;
     setRestoring(true);
     setError(null);
     try {
-      await restoreNoteApi(toast.noteId);
-      setToast(null);
+      await restoreNoteApi(trashed);
+      // Another note may have been trashed meanwhile; keep its Undo available
+      setToast((current) => (current === trashed ? null : current));
       await loadNotes();
     } catch (err: unknown) {
       setError(err instanceof ApiError ? err.message : 'Could not restore note.');
@@ -189,7 +192,7 @@ const DashboardPage = (): React.JSX.Element => {
           </Link>
         </div>
       ) : (
-        <NoteList notes={notes} deletingId={deletingId} onDelete={handleMoveToTrash} />
+        <NoteList notes={notes} pendingIds={pendingIds} onDelete={handleMoveToTrash} />
       )}
     </section>
   );

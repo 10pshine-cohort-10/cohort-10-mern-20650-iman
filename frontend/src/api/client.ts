@@ -11,12 +11,21 @@ const client = axios.create({
   },
 });
 
+let onUnauthorized: (() => void) | null = null;
+
+export const setUnauthorizedHandler = (handler: (() => void) | null): void => {
+  onUnauthorized = handler;
+};
+
 /** Convert every HTTP error into our typed ApiError */
 client.interceptors.response.use(
   (response) => response,
   (error: AxiosError<ApiErrorResponse>) => {
     const status = error.response?.status ?? 0;
     const body = error.response?.data;
+
+    // Auth routes report their own 401s, e.g. a wrong password on sign-in
+    if (status === 401 && !error.config?.url?.startsWith('/api/auth/')) onUnauthorized?.();
 
     if (body && !body.success && body.error) {
       return Promise.reject(new ApiError(body.error.code, body.error.message, status));

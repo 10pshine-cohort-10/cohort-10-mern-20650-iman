@@ -78,7 +78,7 @@ export class NoteService {
     return toResponse(note);
   }
 
-  public async softDeleteNote(id: string, userId: string, updatedAt: Date): Promise<void> {
+  public async softDeleteNote(id: string, userId: string, updatedAt: Date): Promise<NoteResponse> {
     assertValidId(id);
     if (!isTrashReady()) {
       throw new AppError(
@@ -101,6 +101,7 @@ export class NoteService {
     }
 
     logger.info({ noteId: id, userId, event: "note.trashed" }, "Note moved to trash");
+    return toResponse(note);
   }
 
   public async getTrashNotes(userId: string): Promise<NoteResponse[]> {

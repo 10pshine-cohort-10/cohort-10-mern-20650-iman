@@ -31,17 +31,23 @@ export const updateNoteApi = (id: string, payload: UpdateNotePayload): Promise<N
     .put<ApiSuccessResponse<SingleNoteResponse>>(`/api/notes/${id}`, payload)
     .then((response) => response.data.data.note);
 
-export const softDeleteNoteApi = (id: string): Promise<void> =>
-  client.delete(`/api/notes/${id}`).then(() => undefined);
+export const softDeleteNoteApi = (note: Note): Promise<Note> =>
+  client
+    .delete<ApiSuccessResponse<SingleNoteResponse>>(`/api/notes/${note.id}`, {
+      params: { updatedAt: note.updatedAt },
+    })
+    .then((response) => response.data.data.note);
 
 export const getTrashNotesApi = (): Promise<Note[]> =>
   client
     .get<ApiSuccessResponse<NotesListResponse>>('/api/notes/trash')
     .then((response) => response.data.data.notes);
 
-export const restoreNoteApi = (id: string): Promise<Note> =>
+export const restoreNoteApi = (note: Note): Promise<Note> =>
   client
-    .post<ApiSuccessResponse<SingleNoteResponse>>(`/api/notes/${id}/restore`)
+    .post<ApiSuccessResponse<SingleNoteResponse>>(`/api/notes/${note.id}/restore`, null, {
+      params: { deletedAt: note.deletedAt },
+    })
     .then((response) => response.data.data.note);
 
 export const permanentDeleteNoteApi = (note: Note): Promise<void> =>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { getMeApi, loginApi, logoutApi, signupApi } from '../api/authApi';
+import { setUnauthorizedHandler } from '../api/client';
 import { AuthContext } from './authContextDef';
 import { ApiError } from '../types/api';
 import type { LoginPayload, SignupPayload, User } from '../types/auth';
@@ -84,6 +85,7 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
   );
 
   // Another tab may have signed in as someone else or signed out, so re-check on focus
+  // and whenever a protected request is rejected
   useEffect(() => {
     const recheck = async (): Promise<void> => {
       const version = sessionVersion.current;
@@ -101,11 +103,15 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
         }
       }
     };
-    const onFocus = (): void => {
+    const onRecheck = (): void => {
       void recheck();
     };
-    window.addEventListener('focus', onFocus);
-    return () => window.removeEventListener('focus', onFocus);
+    window.addEventListener('focus', onRecheck);
+    setUnauthorizedHandler(onRecheck);
+    return () => {
+      window.removeEventListener('focus', onRecheck);
+      setUnauthorizedHandler(null);
+    };
   }, []);
 
   const login = useCallback(

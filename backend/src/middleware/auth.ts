@@ -29,7 +29,7 @@ const extractToken = (req: Request): string | undefined => {
   if (typeof cookieToken === "string" && cookieToken) return cookieToken;
 
   const header = req.headers.authorization;
-  return header?.startsWith("Bearer ") ? header.slice(7) : undefined;
+  return header && /^bearer /i.test(header) ? header.slice(7) : undefined;
 };
 
 export const protect = asyncHandler(async (req: Request, _res: Response, next: NextFunction) => {
