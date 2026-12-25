@@ -18,9 +18,14 @@ export const setSessionUser = (id: string | null): void => {
   sessionUserId = id;
 };
 
+// Finding out who the cookie belongs to must not assert the account shown before
+const SESSION_LOOKUP = '/api/users/me';
+const isSignIn = (url = ''): boolean => url === '/api/auth/login' || url === '/api/auth/signup';
+const reportsOwn401 = (url = ''): boolean => url.startsWith('/api/auth/') || url === SESSION_LOOKUP;
+
 // Tells the API which account this tab shows, so a cookie from another account is refused
 client.interceptors.request.use((config) => {
-  if (sessionUserId && !config.url?.startsWith('/api/auth/')) {
+  if (sessionUserId && config.url !== SESSION_LOOKUP && !isSignIn(config.url)) {
     config.headers.set('X-Session-User', sessionUserId);
   }
   return config;
@@ -37,8 +42,8 @@ client.interceptors.response.use(
     const status = error.response?.status ?? 0;
     const body = error.response?.data;
 
-    // Auth routes report their own 401s, e.g. a wrong password on sign-in
-    if (status === 401 && !error.config?.url?.startsWith('/api/auth/')) onUnauthorized?.();
+    // Auth routes and the session lookup report their own 401s, e.g. a wrong password
+    if (status === 401 && !reportsOwn401(error.config?.url)) onUnauthorized?.();
 
     if (body && !body.success && body.error) {
       return Promise.reject(new ApiError(body.error.code, body.error.message, status));

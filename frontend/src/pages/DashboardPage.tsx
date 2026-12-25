@@ -5,6 +5,10 @@ import NoteList from '../components/NoteList';
 import { ApiError } from '../types/api';
 import type { Note } from '../types/note';
 
+// Same order as the API: pinned first, then most recently updated
+const byPinnedThenUpdated = (a: Note, b: Note): number =>
+  Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt);
+
 const DashboardPage = (): React.JSX.Element => {
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
@@ -86,7 +90,9 @@ const DashboardPage = (): React.JSX.Element => {
     setError(null);
     try {
       const restored = await restoreNoteApi(trashed);
-      setNotes((prev) => [restored, ...prev.filter((item) => item.id !== restored.id)]);
+      setNotes((prev) =>
+        [restored, ...prev.filter((item) => item.id !== restored.id)].sort(byPinnedThenUpdated),
+      );
       // Another note may have been trashed meanwhile; keep its Undo available
       setToast((current) => (current === trashed ? null : current));
       await loadNotes();

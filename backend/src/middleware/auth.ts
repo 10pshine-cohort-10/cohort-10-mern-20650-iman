@@ -24,6 +24,18 @@ export const clearAuthCookie = (res: Response): void => {
   res.clearCookie(COOKIE_NAME, baseCookieOptions());
 };
 
+// The page sends the account it is showing; refuse if the cookie now belongs to another one
+export const assertShownUser = (req: Request, statusCode: number): void => {
+  const shownUser = req.headers["x-session-user"];
+  if (req.user && typeof shownUser === "string" && shownUser !== req.user.id) {
+    throw new AppError(
+      "You are signed in as a different account in another tab.",
+      statusCode,
+      "SESSION_CHANGED",
+    );
+  }
+};
+
 const extractToken = (req: Request): string | undefined => {
   const cookieToken: unknown = req.cookies?.[COOKIE_NAME];
   if (typeof cookieToken === "string" && cookieToken) return cookieToken;
@@ -46,16 +58,7 @@ export const protect = asyncHandler(async (req: Request, _res: Response, next: N
   }
 
   req.user = await authService.getCurrentUser(userId);
-
-  // The page sends the account it is showing; refuse if the cookie now belongs to another one
-  const shownUser = req.headers["x-session-user"];
-  if (typeof shownUser === "string" && shownUser !== req.user.id) {
-    throw new AppError(
-      "You are signed in as a different account in another tab.",
-      401,
-      "SESSION_CHANGED",
-    );
-  }
+  assertShownUser(req, 401);
   next();
 });
 

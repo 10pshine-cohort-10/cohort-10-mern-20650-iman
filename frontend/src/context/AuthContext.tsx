@@ -23,11 +23,14 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
   // lands after any earlier sign-in and its cookie
   const pending = useRef<Promise<unknown>>(Promise.resolve());
 
-  const setSession = useCallback((nextUser: User | null): void => {
-    sessionVersion.current += 1;
-    setUser(nextUser);
-    setLoading(false);
-  }, [setUser]);
+  const setSession = useCallback(
+    (nextUser: User | null): void => {
+      sessionVersion.current += 1;
+      setUser(nextUser);
+      setLoading(false);
+    },
+    [setUser],
+  );
 
   const refreshUser = useCallback(async (): Promise<void> => {
     const version = sessionVersion.current;
@@ -134,7 +137,12 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
   const logout = useCallback(
     (): Promise<void> =>
       inOrder(async () => {
-        await logoutApi();
+        try {
+          await logoutApi();
+        } catch (error: unknown) {
+          // Another tab signed in as someone else: sign this tab out but keep that session
+          if (!(error instanceof ApiError && error.code === 'SESSION_CHANGED')) throw error;
+        }
         setSession(null);
       }),
     [inOrder, setSession],

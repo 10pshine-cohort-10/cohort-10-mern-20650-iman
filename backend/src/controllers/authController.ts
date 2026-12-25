@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import { authService, type AuthService } from "../services/authService.js";
-import { setAuthCookie, clearAuthCookie } from "../middleware/auth.js";
+import { setAuthCookie, clearAuthCookie, assertShownUser } from "../middleware/auth.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { logger } from "../logger/index.js";
 import type { SignupDTO, LoginDTO } from "../validations/authValidation.js";
@@ -23,6 +23,8 @@ export class AuthController {
   });
 
   public logout = (req: Request, res: Response): void => {
+    // A missing or invalid cookie is still cleared; a valid one for another account is kept
+    assertShownUser(req, 409);
     clearAuthCookie(res);
     logger.info({ userId: req.user?.id, event: "user.logout" }, "User logged out");
     res.json({ success: true, message: "Logged out successfully" });
