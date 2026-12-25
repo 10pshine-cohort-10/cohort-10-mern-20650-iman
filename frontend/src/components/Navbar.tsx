@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { ApiError } from '../types/api';
 import ThemeToggle from './ThemeToggle';
 
 interface NavItem {
@@ -24,8 +25,12 @@ const Navbar = (): React.JSX.Element => {
     try {
       await logout();
       navigate('/login', { replace: true });
-    } catch {
-      window.alert('Could not sign out. Check your connection and try again.');
+    } catch (err: unknown) {
+      window.alert(
+        err instanceof ApiError && err.code === 'SESSION_CHANGED'
+          ? 'Another tab signed in to a different account, which is now shown. Sign out again to end that session.'
+          : 'Could not sign out. Check your connection and try again.',
+      );
     }
   };
 

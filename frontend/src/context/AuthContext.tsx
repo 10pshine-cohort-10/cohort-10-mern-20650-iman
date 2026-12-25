@@ -140,8 +140,12 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
         try {
           await logoutApi();
         } catch (error: unknown) {
-          // Another tab signed in as someone else: sign this tab out but keep that session
-          if (!(error instanceof ApiError && error.code === 'SESSION_CHANGED')) throw error;
+          // Another tab signed in as someone else: show that account rather than a sign-out
+          // that the next session check would undo
+          if (error instanceof ApiError && error.code === 'SESSION_CHANGED') {
+            setSession(await getMeApi());
+          }
+          throw error;
         }
         setSession(null);
       }),
