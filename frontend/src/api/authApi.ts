@@ -12,8 +12,12 @@ export const loginApi = (payload: LoginPayload): Promise<User> =>
     .post<ApiSuccessResponse<AuthUserData>>('/api/auth/login', payload)
     .then((response) => response.data.data.user);
 
-export const logoutApi = (): Promise<void> =>
-  client.post('/api/auth/logout').then(() => undefined);
+export const logoutApi = (shownUserId: string | null): Promise<void> =>
+  client
+    .post('/api/auth/logout', null, {
+      headers: shownUserId ? { 'X-Session-User': shownUserId } : {},
+    })
+    .then(() => undefined);
 
 export const getMeApi = (): Promise<User> =>
   client

@@ -18,14 +18,19 @@ export const setSessionUser = (id: string | null): void => {
   sessionUserId = id;
 };
 
+export const getSessionUser = (): string | null => sessionUserId;
+
 // Finding out who the cookie belongs to must not assert the account shown before
 const SESSION_LOOKUP = '/api/users/me';
 const isSignIn = (url = ''): boolean => url === '/api/auth/login' || url === '/api/auth/signup';
+// Logout sends the account shown when it was clicked, set by logoutApi
+const LOGOUT = '/api/auth/logout';
 const reportsOwn401 = (url = ''): boolean => url.startsWith('/api/auth/') || url === SESSION_LOOKUP;
 
 // Tells the API which account this tab shows, so a cookie from another account is refused
 client.interceptors.request.use((config) => {
-  if (sessionUserId && config.url !== SESSION_LOOKUP && !isSignIn(config.url)) {
+  const url = config.url ?? '';
+  if (sessionUserId && url !== SESSION_LOOKUP && url !== LOGOUT && !isSignIn(url)) {
     config.headers.set('X-Session-User', sessionUserId);
   }
   return config;

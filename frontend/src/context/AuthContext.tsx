@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { getMeApi, loginApi, logoutApi, signupApi } from '../api/authApi';
-import { setSessionUser, setUnauthorizedHandler } from '../api/client';
+import { getSessionUser, setSessionUser, setUnauthorizedHandler } from '../api/client';
 import { AuthContext } from './authContextDef';
 import { ApiError } from '../types/api';
 import type { LoginPayload, SignupPayload, User } from '../types/auth';
@@ -134,23 +134,24 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
   );
 
   // Only clear the session once the server has cleared the cookie; callers handle failures
-  const logout = useCallback(
-    (): Promise<void> =>
-      inOrder(async () => {
-        try {
-          await logoutApi();
-        } catch (error: unknown) {
-          // Another tab signed in as someone else: show that account rather than a sign-out
-          // that the next session check would undo
-          if (error instanceof ApiError && error.code === 'SESSION_CHANGED') {
-            setSession(await getMeApi());
-          }
-          throw error;
+  const logout = useCallback((): Promise<void> => {
+    // Bound to the account shown at click time, so a queued second click cannot sign out
+    // an account this tab switched to in the meantime
+    const shownUserId = getSessionUser();
+    return inOrder(async () => {
+      try {
+        await logoutApi(shownUserId);
+      } catch (error: unknown) {
+        // Another tab signed in as someone else: show that account rather than a sign-out
+        // that the next session check would undo
+        if (error instanceof ApiError && error.code === 'SESSION_CHANGED') {
+          setSession(await getMeApi());
         }
-        setSession(null);
-      }),
-    [inOrder, setSession],
-  );
+        throw error;
+      }
+      setSession(null);
+    });
+  }, [inOrder, setSession]);
 
   return (
     <AuthContext.Provider value={{ user, loading, login, signup, logout, refreshUser }}>
