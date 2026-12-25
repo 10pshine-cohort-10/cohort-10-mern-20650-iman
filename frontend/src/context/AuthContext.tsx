@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { getMeApi, loginApi, logoutApi, signupApi } from '../api/authApi';
 import { AuthContext } from './authContextDef';
+import { ApiError } from '../types/api';
 import type { LoginPayload, SignupPayload, User } from '../types/auth';
 
 interface AuthProviderProps {
@@ -12,6 +13,9 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
   const [loading, setLoading] = useState<boolean>(true);
   // Bumped by login, signup and logout so an older getMe response cannot overwrite them
   const sessionVersion = useRef(0);
+  // Sign-in, signup and logout run one at a time in click order, so a logout always
+  // lands after any earlier sign-in and its cookie
+  const pending = useRef<Promise<unknown>>(Promise.resolve());
 
   const setSession = useCallback((nextUser: User | null): void => {
     sessionVersion.current += 1;
@@ -59,31 +63,71 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
     };
   }, []);
 
-  const login = useCallback(async (payload: LoginPayload): Promise<User> => {
-    try {
-      const loggedInUser = await loginApi(payload);
-      setSession(loggedInUser);
-      return loggedInUser;
-    } catch (error: unknown) {
-      throw error instanceof Error ? error : new Error('Login failed');
-    }
-  }, [setSession]);
+  const inOrder = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
+    const result = pending.current.then(task);
+    pending.current = result.catch(() => undefined);
+    return result;
+  }, []);
 
-  const signup = useCallback(async (payload: SignupPayload): Promise<User> => {
-    try {
-      const createdUser = await signupApi(payload);
-      setSession(createdUser);
-      return createdUser;
-    } catch (error: unknown) {
-      throw error instanceof Error ? error : new Error('Signup failed');
-    }
-  }, [setSession]);
+  const startSession = useCallback(
+    (request: () => Promise<User>, fallbackMessage: string): Promise<User> =>
+      inOrder(async () => {
+        try {
+          const nextUser = await request();
+          setSession(nextUser);
+          return nextUser;
+        } catch (error: unknown) {
+          throw error instanceof Error ? error : new Error(fallbackMessage);
+        }
+      }),
+    [inOrder, setSession],
+  );
+
+  // Another tab may have signed in as someone else or signed out, so re-check on focus
+  useEffect(() => {
+    const recheck = async (): Promise<void> => {
+      const version = sessionVersion.current;
+      try {
+        const currentUser = await getMeApi();
+        if (version === sessionVersion.current) setUser(currentUser);
+      } catch (error: unknown) {
+        // A network blip should not sign the user out; only a rejected session does
+        if (
+          error instanceof ApiError &&
+          error.status === 401 &&
+          version === sessionVersion.current
+        ) {
+          setUser(null);
+        }
+      }
+    };
+    const onFocus = (): void => {
+      void recheck();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, []);
+
+  const login = useCallback(
+    (payload: LoginPayload): Promise<User> => startSession(() => loginApi(payload), 'Login failed'),
+    [startSession],
+  );
+
+  const signup = useCallback(
+    (payload: SignupPayload): Promise<User> =>
+      startSession(() => signupApi(payload), 'Signup failed'),
+    [startSession],
+  );
 
   // Only clear the session once the server has cleared the cookie; callers handle failures
-  const logout = useCallback(async (): Promise<void> => {
-    await logoutApi();
-    setSession(null);
-  }, [setSession]);
+  const logout = useCallback(
+    (): Promise<void> =>
+      inOrder(async () => {
+        await logoutApi();
+        setSession(null);
+      }),
+    [inOrder, setSession],
+  );
 
   return (
     <AuthContext.Provider value={{ user, loading, login, signup, logout, refreshUser }}>
