@@ -12,6 +12,19 @@ const client = axios.create({
 });
 
 let onUnauthorized: (() => void) | null = null;
+let sessionUserId: string | null = null;
+
+export const setSessionUser = (id: string | null): void => {
+  sessionUserId = id;
+};
+
+// Tells the API which account this tab shows, so a cookie from another account is refused
+client.interceptors.request.use((config) => {
+  if (sessionUserId && !config.url?.startsWith('/api/auth/')) {
+    config.headers.set('X-Session-User', sessionUserId);
+  }
+  return config;
+});
 
 export const setUnauthorizedHandler = (handler: (() => void) | null): void => {
   onUnauthorized = handler;

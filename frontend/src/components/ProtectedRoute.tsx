@@ -24,7 +24,8 @@ const ProtectedRoute = (): React.JSX.Element => {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
 
-  return <Outlet />;
+  // Remount on account change so pages drop the previous account's notes
+  return <Outlet key={user.id} />;
 };
 
 export default ProtectedRoute;

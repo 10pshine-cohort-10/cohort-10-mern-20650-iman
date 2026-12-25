@@ -7,7 +7,7 @@ const title = z
   .min(1, "Title cannot be empty")
   .max(200, "Title cannot exceed 200 characters");
 const color = z.enum(ALLOWED_NOTE_COLORS);
-const tags = z.array(z.string().trim().min(1));
+const tags = z.array(z.string().trim().toLowerCase().min(1));
 
 export const createNoteSchema = z.object({
   title,

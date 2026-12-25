@@ -46,6 +46,16 @@ export const protect = asyncHandler(async (req: Request, _res: Response, next: N
   }
 
   req.user = await authService.getCurrentUser(userId);
+
+  // The page sends the account it is showing; refuse if the cookie now belongs to another one
+  const shownUser = req.headers["x-session-user"];
+  if (typeof shownUser === "string" && shownUser !== req.user.id) {
+    throw new AppError(
+      "You are signed in as a different account in another tab.",
+      401,
+      "SESSION_CHANGED",
+    );
+  }
   next();
 });
 

@@ -85,7 +85,8 @@ const DashboardPage = (): React.JSX.Element => {
     setRestoring(true);
     setError(null);
     try {
-      await restoreNoteApi(trashed);
+      const restored = await restoreNoteApi(trashed);
+      setNotes((prev) => [restored, ...prev.filter((item) => item.id !== restored.id)]);
       // Another note may have been trashed meanwhile; keep its Undo available
       setToast((current) => (current === trashed ? null : current));
       await loadNotes();

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { getMeApi, loginApi, logoutApi, signupApi } from '../api/authApi';
-import { setUnauthorizedHandler } from '../api/client';
+import { setSessionUser, setUnauthorizedHandler } from '../api/client';
 import { AuthContext } from './authContextDef';
 import { ApiError } from '../types/api';
 import type { LoginPayload, SignupPayload, User } from '../types/auth';
@@ -10,10 +10,15 @@ interface AuthProviderProps {
 }
 
 export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element => {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUserState] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   // Bumped by login, signup and logout so an older getMe response cannot overwrite them
   const sessionVersion = useRef(0);
+
+  const setUser = useCallback((nextUser: User | null): void => {
+    setSessionUser(nextUser?.id ?? null);
+    setUserState(nextUser);
+  }, []);
   // Sign-in, signup and logout run one at a time in click order, so a logout always
   // lands after any earlier sign-in and its cookie
   const pending = useRef<Promise<unknown>>(Promise.resolve());
@@ -22,7 +27,7 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
     sessionVersion.current += 1;
     setUser(nextUser);
     setLoading(false);
-  }, []);
+  }, [setUser]);
 
   const refreshUser = useCallback(async (): Promise<void> => {
     const version = sessionVersion.current;
@@ -34,7 +39,7 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [setUser]);
 
   useEffect(() => {
     let active = true;
@@ -62,7 +67,7 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
     return () => {
       active = false;
     };
-  }, []);
+  }, [setUser]);
 
   const inOrder = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
     const result = pending.current.then(task);
@@ -112,7 +117,7 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
       window.removeEventListener('focus', onRecheck);
       setUnauthorizedHandler(null);
     };
-  }, []);
+  }, [setUser]);
 
   const login = useCallback(
     (payload: LoginPayload): Promise<User> => startSession(() => loginApi(payload), 'Login failed'),
