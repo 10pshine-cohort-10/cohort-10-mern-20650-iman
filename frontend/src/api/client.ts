@@ -1,0 +1,36 @@
+import axios, { type AxiosError } from 'axios';
+import { ApiError, type ApiErrorResponse } from '../types/api';
+
+const client = axios.create({
+  baseURL: import.meta.env.VITE_API_URL,
+  withCredentials: true,
+  // A stuck request fails instead of hanging, so queued auth actions like logout still run
+  timeout: 20_000,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
+
+/** Convert every HTTP error into our typed ApiError */
+client.interceptors.response.use(
+  (response) => response,
+  (error: AxiosError<ApiErrorResponse>) => {
+    const status = error.response?.status ?? 0;
+    const body = error.response?.data;
+
+    if (body && !body.success && body.error) {
+      return Promise.reject(new ApiError(body.error.code, body.error.message, status));
+    }
+
+    if (error.code === 'ECONNABORTED') {
+      return Promise.reject(
+        new ApiError('TIMEOUT', 'The server took too long to respond. Please try again.', status),
+      );
+    }
+
+    // Network or non-JSON error
+    return Promise.reject(new ApiError('NETWORK_ERROR', error.message ?? 'Network error', status));
+  },
+);
+
+export default client;
