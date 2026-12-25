@@ -4,6 +4,10 @@ import type { CreateNoteDTO, NoteFilterQuery } from "../types/note.js";
 
 const toObjectId = (id: string) => new mongoose.Types.ObjectId(id);
 
+// Trash and restore set updatedAt themselves, always later than before, so a delayed request
+// carrying an older updatedAt can never match the note again
+const nextUpdatedAt = { $max: ["$$NOW", { $add: ["$updatedAt", 1] }] };
+
 const ownedBy = (id: string, userId: string) => ({
   _id: toObjectId(id),
   user: toObjectId(userId),
@@ -55,10 +59,10 @@ export class NoteRepository {
     return Note.findOneAndUpdate(
       { ...ownedBy(id, userId), deletedAt: null, updatedAt },
       [
-        { $set: { deletedAt: { $max: ["$$NOW", afterLast] } } },
+        { $set: { deletedAt: { $max: ["$$NOW", afterLast] }, updatedAt: nextUpdatedAt } },
         { $set: { lastDeletedAt: "$deletedAt" } },
       ],
-      { returnDocument: "after", updatePipeline: true },
+      { returnDocument: "after", updatePipeline: true, timestamps: false },
     ).exec();
   }
 
@@ -67,8 +71,16 @@ export class NoteRepository {
     return Note.findOneAndUpdate(
       { ...ownedBy(id, userId), deletedAt },
       // Remember this trash time, also for notes trashed before lastDeletedAt existed
-      [{ $set: { deletedAt: null, lastDeletedAt: { $max: ["$lastDeletedAt", "$deletedAt"] } } }],
-      { returnDocument: "after", updatePipeline: true },
+      [
+        {
+          $set: {
+            deletedAt: null,
+            lastDeletedAt: { $max: ["$lastDeletedAt", "$deletedAt"] },
+            updatedAt: nextUpdatedAt,
+          },
+        },
+      ],
+      { returnDocument: "after", updatePipeline: true, timestamps: false },
     ).exec();
   }
 
