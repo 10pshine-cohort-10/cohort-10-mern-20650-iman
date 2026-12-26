@@ -62,15 +62,29 @@ export const protect = asyncHandler(async (req: Request, _res: Response, next: N
   next();
 });
 
-// Like protect, but never rejects: logout must still clear a stale or invalid cookie.
+// Like protect, but never rejects absent or invalid sessions: logout must still clear stale cookies.
+// Datastore errors during user lookup are propagated so logout cannot clear another account's cookie.
 export const optionalAuth = asyncHandler(
   async (req: Request, _res: Response, next: NextFunction) => {
     const token = extractToken(req);
     if (token) {
+      let userId: string | undefined;
       try {
-        req.user = await authService.getCurrentUser(authService.verifyToken(token).id);
+        userId = authService.verifyToken(token).id;
       } catch {
         req.user = undefined;
+      }
+
+      if (userId) {
+        try {
+          req.user = await authService.getCurrentUser(userId);
+        } catch (err: unknown) {
+          if (err instanceof AppError && err.code === "USER_NOT_FOUND") {
+            req.user = undefined;
+          } else {
+            throw err;
+          }
+        }
       }
     }
     next();
