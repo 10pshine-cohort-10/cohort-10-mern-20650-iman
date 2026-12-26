@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { getMeApi, loginApi, logoutApi, signupApi } from '../api/authApi';
+import { getAuthEpoch, getMeApi, loginApi, logoutApi, signupApi } from '../api/authApi';
 import { getSessionUser, setSessionUser, setUnauthorizedHandler } from '../api/client';
 import { AuthContext } from './authContextDef';
 import { ApiError } from '../types/api';
@@ -135,12 +135,13 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
 
   // Only clear the session once the server has cleared the cookie; callers handle failures
   const logout = useCallback((): Promise<void> => {
-    // Bound to the account shown at click time, so a queued second click cannot sign out
-    // an account this tab switched to in the meantime
+    // Bound to the account and session epoch at click time so a queued or delayed click
+    // cannot sign out a fresh sign-in (even to the same account) that ran ahead in the lock.
     const shownUserId = getSessionUser();
+    const clickEpoch = getAuthEpoch();
     return inOrder(async () => {
       try {
-        await logoutApi(shownUserId);
+        await logoutApi(shownUserId, clickEpoch);
       } catch (error: unknown) {
         // Another tab signed in as someone else: show that account rather than a sign-out
         // that the next session check would undo

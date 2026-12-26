@@ -1,8 +1,27 @@
 import client from './client';
-import type { ApiSuccessResponse } from '../types/api';
+import { ApiError, type ApiSuccessResponse } from '../types/api';
 import type { AuthUserData, LoginPayload, SignupPayload, User } from '../types/auth';
 
 const AUTH_COOKIE_LOCK = 'notes_auth_cookie';
+const AUTH_EPOCH_KEY = 'notes_auth_epoch';
+
+export const getAuthEpoch = (): string | null => {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(AUTH_EPOCH_KEY) : null;
+  } catch {
+    return null;
+  }
+};
+
+const bumpAuthEpoch = (): void => {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(AUTH_EPOCH_KEY, `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+    }
+  } catch {
+    // Ignore storage failures in restricted contexts
+  }
+};
 
 // Serialize cookie-mutating auth requests across all open tabs so an in-flight
 // logout response from one tab cannot overwrite a newer login cookie from another.
@@ -14,27 +33,38 @@ const withAuthCookieLock = async <T>(task: () => Promise<T>): Promise<T> => {
 };
 
 export const signupApi = (payload: SignupPayload): Promise<User> =>
-  withAuthCookieLock(() =>
-    client
-      .post<ApiSuccessResponse<AuthUserData>>('/api/auth/signup', payload)
-      .then((response) => response.data.data.user),
-  );
+  withAuthCookieLock(async () => {
+    const response = await client.post<ApiSuccessResponse<AuthUserData>>(
+      '/api/auth/signup',
+      payload,
+    );
+    bumpAuthEpoch();
+    return response.data.data.user;
+  });
 
 export const loginApi = (payload: LoginPayload): Promise<User> =>
-  withAuthCookieLock(() =>
-    client
-      .post<ApiSuccessResponse<AuthUserData>>('/api/auth/login', payload)
-      .then((response) => response.data.data.user),
-  );
+  withAuthCookieLock(async () => {
+    const response = await client.post<ApiSuccessResponse<AuthUserData>>(
+      '/api/auth/login',
+      payload,
+    );
+    bumpAuthEpoch();
+    return response.data.data.user;
+  });
 
-export const logoutApi = (shownUserId: string | null): Promise<void> =>
-  withAuthCookieLock(() =>
-    client
-      .post('/api/auth/logout', null, {
-        headers: shownUserId ? { 'X-Session-User': shownUserId } : {},
-      })
-      .then(() => undefined),
-  );
+export const logoutApi = (
+  shownUserId: string | null,
+  expectedEpoch: string | null = null,
+): Promise<void> =>
+  withAuthCookieLock(async () => {
+    if (expectedEpoch !== null && getAuthEpoch() !== expectedEpoch) {
+      throw new ApiError('SESSION_CHANGED', 'Signed in again in another tab.', 409);
+    }
+    await client.post('/api/auth/logout', null, {
+      headers: shownUserId ? { 'X-Session-User': shownUserId } : {},
+    });
+    bumpAuthEpoch();
+  });
 
 export const getMeApi = (): Promise<User> =>
   client

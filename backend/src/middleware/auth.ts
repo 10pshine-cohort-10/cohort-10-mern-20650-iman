@@ -82,7 +82,9 @@ export const optionalAuth = asyncHandler(
           if (err instanceof AppError && err.code === "USER_NOT_FOUND") {
             req.user = undefined;
           } else {
-            throw err;
+            // Keep logout independent of MongoDB availability while still preserving
+            // the verified JWT user ID for assertShownUser() account comparison.
+            req.user = { id: userId, name: "", email: "" };
           }
         }
       }
