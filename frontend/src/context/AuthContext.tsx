@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { getMeApi, loginApi, logoutApi, signupApi } from '../api/authApi';
+import { getSessionUser, setSessionUser, setUnauthorizedHandler } from '../api/client';
+import { AuthContext } from './authContextDef';
+import { ApiError } from '../types/api';
+import type { LoginPayload, SignupPayload, User } from '../types/auth';
+
+interface AuthProviderProps {
+  children: ReactNode;
+}
+
+export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element => {
+  const [user, setUserState] = useState<User | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  // Bumped by login, signup and logout so an older getMe response cannot overwrite them
+  const sessionVersion = useRef(0);
+
+  const setUser = useCallback((nextUser: User | null): void => {
+    setSessionUser(nextUser?.id ?? null);
+    setUserState(nextUser);
+  }, []);
+  // Sign-in, signup and logout run one at a time in click order, so a logout always
+  // lands after any earlier sign-in and its cookie
+  const pending = useRef<Promise<unknown>>(Promise.resolve());
+
+  const setSession = useCallback(
+    (nextUser: User | null): void => {
+      sessionVersion.current += 1;
+      setUser(nextUser);
+      setLoading(false);
+    },
+    [setUser],
+  );
+
+  const refreshUser = useCallback(async (): Promise<void> => {
+    const version = sessionVersion.current;
+    try {
+      const currentUser = await getMeApi();
+      if (version === sessionVersion.current) setUser(currentUser);
+    } catch {
+      if (version === sessionVersion.current) setUser(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [setUser]);
+
+  useEffect(() => {
+    let active = true;
+    const version = sessionVersion.current;
+
+    const loadCurrentUser = async (): Promise<void> => {
+      try {
+        const currentUser = await getMeApi();
+        if (active && version === sessionVersion.current) {
+          setUser(currentUser);
+        }
+      } catch {
+        if (active && version === sessionVersion.current) {
+          setUser(null);
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    void loadCurrentUser();
+
+    return () => {
+      active = false;
+    };
+  }, [setUser]);
+
+  const inOrder = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
+    const result = pending.current.then(task);
+    pending.current = result.catch(() => undefined);
+    return result;
+  }, []);
+
+  const startSession = useCallback(
+    (request: () => Promise<User>, fallbackMessage: string): Promise<User> =>
+      inOrder(async () => {
+        try {
+          const nextUser = await request();
+          setSession(nextUser);
+          return nextUser;
+        } catch (error: unknown) {
+          throw error instanceof Error ? error : new Error(fallbackMessage);
+        }
+      }),
+    [inOrder, setSession],
+  );
+
+  // Another tab may have signed in as someone else or signed out, so re-check on focus
+  // and whenever a protected request is rejected
+  useEffect(() => {
+    const recheck = async (): Promise<void> => {
+      const version = sessionVersion.current;
+      try {
+        const currentUser = await getMeApi();
+        if (version === sessionVersion.current) setUser(currentUser);
+      } catch (error: unknown) {
+        // A network blip should not sign the user out; only a rejected session does
+        if (
+          error instanceof ApiError &&
+          error.status === 401 &&
+          version === sessionVersion.current
+        ) {
+          setUser(null);
+        }
+      }
+    };
+    const onRecheck = (): void => {
+      void recheck();
+    };
+    window.addEventListener('focus', onRecheck);
+    setUnauthorizedHandler(onRecheck);
+    return () => {
+      window.removeEventListener('focus', onRecheck);
+      setUnauthorizedHandler(null);
+    };
+  }, [setUser]);
+
+  const login = useCallback(
+    (payload: LoginPayload): Promise<User> => startSession(() => loginApi(payload), 'Login failed'),
+    [startSession],
+  );
+
+  const signup = useCallback(
+    (payload: SignupPayload): Promise<User> =>
+      startSession(() => signupApi(payload), 'Signup failed'),
+    [startSession],
+  );
+
+  // Only clear the session once the server has cleared the cookie; callers handle failures
+  const logout = useCallback((): Promise<void> => {
+    // Bound to the account shown at click time, so a queued second click cannot sign out
+    // an account this tab switched to in the meantime
+    const shownUserId = getSessionUser();
+    return inOrder(async () => {
+      try {
+        await logoutApi(shownUserId);
+      } catch (error: unknown) {
+        // Another tab signed in as someone else: show that account rather than a sign-out
+        // that the next session check would undo
+        if (error instanceof ApiError && error.code === 'SESSION_CHANGED') {
+          setSession(await getMeApi());
+        }
+        throw error;
+      }
+      setSession(null);
+    });
+  }, [inOrder, setSession]);
+
+  return (
+    <AuthContext.Provider value={{ user, loading, login, signup, logout, refreshUser }}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export default AuthProvider;
