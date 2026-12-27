@@ -97,22 +97,24 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
     [inOrder, setSession],
   );
 
+  // Adopts whichever account the cookie belongs to now
+  const recheck = useCallback(async (): Promise<void> => {
+    const version = sessionVersion.current;
+    const lookup = ++lookupSeq.current;
+    const isLatest = (): boolean =>
+      version === sessionVersion.current && lookup === lookupSeq.current;
+    try {
+      const currentUser = await getMeApi();
+      if (isLatest()) setUser(currentUser);
+    } catch (error: unknown) {
+      // A network blip should not sign the user out; only a rejected session does
+      if (error instanceof ApiError && error.status === 401 && isLatest()) setUser(null);
+    }
+  }, [setUser]);
+
   // Another tab may have signed in as someone else or signed out, so re-check on focus
   // and whenever a protected request is rejected
   useEffect(() => {
-    const recheck = async (): Promise<void> => {
-      const version = sessionVersion.current;
-      const lookup = ++lookupSeq.current;
-      const isLatest = (): boolean =>
-        version === sessionVersion.current && lookup === lookupSeq.current;
-      try {
-        const currentUser = await getMeApi();
-        if (isLatest()) setUser(currentUser);
-      } catch (error: unknown) {
-        // A network blip should not sign the user out; only a rejected session does
-        if (error instanceof ApiError && error.status === 401 && isLatest()) setUser(null);
-      }
-    };
     const onRecheck = (): void => {
       void recheck();
     };
@@ -122,7 +124,7 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
       window.removeEventListener('focus', onRecheck);
       setUnauthorizedHandler(null);
     };
-  }, [setUser]);
+  }, [recheck]);
 
   const login = useCallback(
     (payload: LoginPayload): Promise<User> => startSession(() => loginApi(payload), 'Login failed'),
@@ -147,14 +149,12 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
       } catch (error: unknown) {
         // Another tab signed in as someone else: show that account rather than a sign-out
         // that the next session check would undo
-        if (error instanceof ApiError && error.code === 'SESSION_CHANGED') {
-          setSession(await getMeApi());
-        }
+        if (error instanceof ApiError && error.code === 'SESSION_CHANGED') await recheck();
         throw error;
       }
       setSession(null);
     });
-  }, [inOrder, setSession]);
+  }, [inOrder, recheck, setSession]);
 
   return (
     <AuthContext.Provider value={{ user, loading, login, signup, logout, refreshUser }}>
