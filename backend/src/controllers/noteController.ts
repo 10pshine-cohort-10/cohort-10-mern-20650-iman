@@ -6,7 +6,7 @@ import type {
   CreateNoteDTO,
   UpdateNoteDTO,
   NoteFilterQuery,
-  SoftDeleteQuery,
+  NoteVersionQuery,
   TrashEntryQuery,
 } from "../types/note.js";
 
@@ -40,16 +40,18 @@ export class NoteController {
   });
 
   public update = asyncHandler(async (req: Request, res: Response) => {
+    const { updatedAt } = res.locals.query as NoteVersionQuery;
     const note = await this.service.updateNote(
       noteIdOf(req),
       userIdOf(req),
+      updatedAt,
       req.body as UpdateNoteDTO,
     );
     res.json({ success: true, message: "Note updated successfully", data: { note } });
   });
 
   public softDelete = asyncHandler(async (req: Request, res: Response) => {
-    const { updatedAt } = res.locals.query as SoftDeleteQuery;
+    const { updatedAt } = res.locals.query as NoteVersionQuery;
     const note = await this.service.softDeleteNote(noteIdOf(req), userIdOf(req), updatedAt);
     res.json({ success: true, message: "Note moved to trash successfully", data: { note } });
   });

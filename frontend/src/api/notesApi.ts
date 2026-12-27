@@ -26,9 +26,11 @@ export const createNoteApi = (payload: CreateNotePayload): Promise<Note> =>
     .post<ApiSuccessResponse<SingleNoteResponse>>('/api/notes', payload)
     .then((response) => response.data.data.note);
 
-export const updateNoteApi = (id: string, payload: UpdateNotePayload): Promise<Note> =>
+export const updateNoteApi = (note: Note, payload: UpdateNotePayload): Promise<Note> =>
   client
-    .put<ApiSuccessResponse<SingleNoteResponse>>(`/api/notes/${id}`, payload)
+    .put<ApiSuccessResponse<SingleNoteResponse>>(`/api/notes/${note.id}`, payload, {
+      params: { updatedAt: note.updatedAt },
+    })
     .then((response) => response.data.data.note);
 
 export const softDeleteNoteApi = (note: Note): Promise<Note> =>

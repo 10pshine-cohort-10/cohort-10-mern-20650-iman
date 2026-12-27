@@ -44,7 +44,7 @@ export const trashEntrySchema = z.object({
   deletedAt: z.iso.datetime().transform((value) => new Date(value)),
 });
 
-// Moving to trash names the version of the note the client saw
-export const softDeleteSchema = z.object({
+// Editing and moving to trash name the version of the note the client saw
+export const noteVersionSchema = z.object({
   updatedAt: z.iso.datetime().transform((value) => new Date(value)),
 });

@@ -146,7 +146,7 @@ cohort-10-mern-20650-iman/
 | `GET` | `/api/notes` | List active notes (supports `?tag=&color=&pinned=&search=`) | Yes (Cookie) |
 | `POST` | `/api/notes` | Create a new note | Yes (Cookie) |
 | `GET` | `/api/notes/:id` | Get note by ID | Yes (Cookie) |
-| `PUT` | `/api/notes/:id` | Update note | Yes (Cookie) |
+| `PUT` | `/api/notes/:id?updatedAt=` | Update note; `409 NOTE_CHANGED` if the note changed since `updatedAt` | Yes (Cookie) |
 | `DELETE` | `/api/notes/:id?updatedAt=` | Move note to trash (Soft Delete); `409 NOTE_CHANGED` if the note changed since `updatedAt` | Yes (Cookie) |
 | `GET` | `/api/notes/trash` | List soft-deleted notes in trash | Yes (Cookie) |
 | `POST` | `/api/notes/:id/restore?deletedAt=` | Restore a note from trash (`deletedAt` as returned by the trash list) | Yes (Cookie) |
