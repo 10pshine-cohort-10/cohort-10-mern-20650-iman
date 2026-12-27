@@ -19,9 +19,12 @@ const DashboardPage = (): React.JSX.Element => {
   // Bumped by every load and every trash, so a list request sent earlier cannot bring
   // back a note that was just moved to trash
   const listVersion = useRef(0);
+  // A list request is on its way and nothing has settled the loading state yet
+  const loadPending = useRef(true);
 
   const loadNotes = useCallback(async (): Promise<void> => {
     const version = ++listVersion.current;
+    loadPending.current = true;
     try {
       const fetched = await getNotesApi();
       if (version !== listVersion.current) return;
@@ -31,6 +34,7 @@ const DashboardPage = (): React.JSX.Element => {
       if (version !== listVersion.current) return;
       setError(err instanceof ApiError ? err.message : 'Failed to load your notes.');
     }
+    loadPending.current = false;
     setLoading(false);
   }, []);
 
@@ -47,6 +51,7 @@ const DashboardPage = (): React.JSX.Element => {
         if (version !== listVersion.current) return;
         setError(err instanceof ApiError ? err.message : 'Failed to load your notes.');
       }
+      loadPending.current = false;
       setLoading(false);
     };
 
@@ -69,7 +74,10 @@ const DashboardPage = (): React.JSX.Element => {
     setError(null);
     try {
       const trashed = await softDeleteNoteApi(note);
-      listVersion.current += 1;
+      // A list request still on its way may predate this trash, so fetch again instead of
+      // dropping it and leaving the page loading
+      if (loadPending.current) void loadNotes();
+      else listVersion.current += 1;
       setNotes((prev) => prev.filter((item) => item.id !== note.id));
       setToast(trashed);
     } catch (err: unknown) {
