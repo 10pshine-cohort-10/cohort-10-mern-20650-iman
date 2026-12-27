@@ -5,6 +5,9 @@ import { AuthContext } from './authContextDef';
 import { ApiError } from '../types/api';
 import type { LoginPayload, SignupPayload, User } from '../types/auth';
 
+// stale: a newer lookup or a sign-in/logout happened meanwhile, so nothing was applied
+type LookupOutcome = 'adopted' | 'signedOut' | 'failed' | 'stale';
+
 interface AuthProviderProps {
   children: ReactNode;
 }
@@ -52,17 +55,16 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
   useEffect(() => {
     let active = true;
     const version = sessionVersion.current;
+    const lookup = ++lookupSeq.current;
+    const isLatest = (): boolean =>
+      active && version === sessionVersion.current && lookup === lookupSeq.current;
 
     const loadCurrentUser = async (): Promise<void> => {
       try {
         const currentUser = await getMeApi();
-        if (active && version === sessionVersion.current) {
-          setUser(currentUser);
-        }
+        if (isLatest()) setUser(currentUser);
       } catch {
-        if (active && version === sessionVersion.current) {
-          setUser(null);
-        }
+        if (isLatest()) setUser(null);
       } finally {
         if (active) {
           setLoading(false);
@@ -98,17 +100,22 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
   );
 
   // Adopts whichever account the cookie belongs to now
-  const recheck = useCallback(async (): Promise<void> => {
+  const recheck = useCallback(async (): Promise<LookupOutcome> => {
     const version = sessionVersion.current;
     const lookup = ++lookupSeq.current;
     const isLatest = (): boolean =>
       version === sessionVersion.current && lookup === lookupSeq.current;
     try {
       const currentUser = await getMeApi();
-      if (isLatest()) setUser(currentUser);
+      if (!isLatest()) return 'stale';
+      setUser(currentUser);
+      return 'adopted';
     } catch (error: unknown) {
       // A network blip should not sign the user out; only a rejected session does
-      if (error instanceof ApiError && error.status === 401 && isLatest()) setUser(null);
+      if (!(error instanceof ApiError && error.status === 401)) return 'failed';
+      if (!isLatest()) return 'stale';
+      setUser(null);
+      return 'signedOut';
     }
   }, [setUser]);
 
@@ -149,7 +156,13 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
       } catch (error: unknown) {
         // Another tab signed in as someone else: show that account rather than a sign-out
         // that the next session check would undo
-        if (error instanceof ApiError && error.code === 'SESSION_CHANGED') await recheck();
+        if (!(error instanceof ApiError && error.code === 'SESSION_CHANGED')) throw error;
+        const outcome = await recheck();
+        // The cookie is already gone, so this tab is signed out after all
+        if (outcome === 'signedOut') return;
+        if (outcome === 'failed') {
+          throw new ApiError('NETWORK_ERROR', 'Could not check your session.', 0);
+        }
         throw error;
       }
       setSession(null);
