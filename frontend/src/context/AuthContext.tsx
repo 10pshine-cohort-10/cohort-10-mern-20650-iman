@@ -15,16 +15,20 @@ interface AuthProviderProps {
 export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element => {
   const [user, setUserState] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  // The last lookup could not reach a verdict, so the cookie may still be valid
+  const [sessionCheckFailed, setSessionCheckFailed] = useState<boolean>(false);
   // Bumped by login, signup and logout so an older getMe response cannot overwrite them
   const sessionVersion = useRef(0);
   // Bumped by each identity lookup, so only the newest lookup's answer is applied
   const lookupSeq = useRef(0);
   // Re-checks wait for the startup lookup, which alone decides when loading ends
   const bootstrapping = useRef(true);
+  const recheckAfterStartup = useRef(false);
 
   const setUser = useCallback((nextUser: User | null): void => {
     setSessionUser(nextUser?.id ?? null);
     setUserState(nextUser);
+    setSessionCheckFailed(false);
   }, []);
   // Sign-in, signup and logout run one at a time in click order, so a logout always
   // lands after any earlier sign-in and its cookie
@@ -39,20 +43,36 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
     [setUser],
   );
 
-  const refreshUser = useCallback(async (): Promise<void> => {
+  // Adopts whichever account the cookie belongs to now
+  const recheck = useCallback(async (): Promise<LookupOutcome> => {
+    if (bootstrapping.current) {
+      recheckAfterStartup.current = true;
+      return 'stale';
+    }
     const version = sessionVersion.current;
     const lookup = ++lookupSeq.current;
     const isLatest = (): boolean =>
       version === sessionVersion.current && lookup === lookupSeq.current;
     try {
       const currentUser = await getMeApi();
-      if (isLatest()) setUser(currentUser);
-    } catch {
-      if (isLatest()) setUser(null);
-    } finally {
-      setLoading(false);
+      if (!isLatest()) return 'stale';
+      setUser(currentUser);
+      return 'adopted';
+    } catch (error: unknown) {
+      if (!isLatest()) return 'stale';
+      // A network blip should not sign the user out; only a rejected session does
+      if (!(error instanceof ApiError && error.status === 401)) {
+        setSessionCheckFailed(true);
+        return 'failed';
+      }
+      setUser(null);
+      return 'signedOut';
     }
   }, [setUser]);
+
+  const refreshUser = useCallback(async (): Promise<void> => {
+    await recheck();
+  }, [recheck]);
 
   useEffect(() => {
     let active = true;
@@ -65,12 +85,18 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
       try {
         const currentUser = await getMeApi();
         if (isLatest()) setUser(currentUser);
-      } catch {
-        if (isLatest()) setUser(null);
+      } catch (error: unknown) {
+        if (!isLatest()) return;
+        if (error instanceof ApiError && error.status === 401) setUser(null);
+        else setSessionCheckFailed(true);
       } finally {
         if (active) {
           bootstrapping.current = false;
           setLoading(false);
+          if (recheckAfterStartup.current) {
+            recheckAfterStartup.current = false;
+            void recheck();
+          }
         }
       }
     };
@@ -80,7 +106,7 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
     return () => {
       active = false;
     };
-  }, [setUser]);
+  }, [setUser, recheck]);
 
   const inOrder = useCallback(<T,>(task: () => Promise<T>): Promise<T> => {
     const result = pending.current.then(task);
@@ -101,27 +127,6 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
       }),
     [inOrder, setSession],
   );
-
-  // Adopts whichever account the cookie belongs to now
-  const recheck = useCallback(async (): Promise<LookupOutcome> => {
-    if (bootstrapping.current) return 'stale';
-    const version = sessionVersion.current;
-    const lookup = ++lookupSeq.current;
-    const isLatest = (): boolean =>
-      version === sessionVersion.current && lookup === lookupSeq.current;
-    try {
-      const currentUser = await getMeApi();
-      if (!isLatest()) return 'stale';
-      setUser(currentUser);
-      return 'adopted';
-    } catch (error: unknown) {
-      if (!isLatest()) return 'stale';
-      // A network blip should not sign the user out; only a rejected session does
-      if (!(error instanceof ApiError && error.status === 401)) return 'failed';
-      setUser(null);
-      return 'signedOut';
-    }
-  }, [setUser]);
 
   // Another tab may have signed in as someone else or signed out, so re-check on focus
   // and whenever a protected request is rejected
@@ -174,7 +179,9 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
   }, [inOrder, recheck, setSession]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, logout, refreshUser }}>
+    <AuthContext.Provider
+      value={{ user, loading, sessionCheckFailed, login, signup, logout, refreshUser }}
+    >
       {children}
     </AuthContext.Provider>
   );

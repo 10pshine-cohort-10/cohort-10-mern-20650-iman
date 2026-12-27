@@ -2,7 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 
 const ProtectedRoute = (): React.JSX.Element => {
-  const { user, loading } = useAuth();
+  const { user, loading, sessionCheckFailed, refreshUser } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -15,6 +15,25 @@ const ProtectedRoute = (): React.JSX.Element => {
         <div className="flex flex-col items-center gap-3">
           <div className="h-8 w-8 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent" />
           <p className="text-sm font-medium">Checking session...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!user && sessionCheckFailed) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-white text-gray-600 dark:bg-gray-950 dark:text-gray-300">
+        <div className="flex flex-col items-center gap-3">
+          <p className="text-sm font-medium" role="alert">
+            Could not check your session.
+          </p>
+          <button
+            type="button"
+            onClick={() => void refreshUser()}
+            className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+          >
+            Try again
+          </button>
         </div>
       </div>
     );
