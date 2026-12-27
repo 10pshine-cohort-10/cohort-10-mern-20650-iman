@@ -19,6 +19,8 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
   const sessionVersion = useRef(0);
   // Bumped by each identity lookup, so only the newest lookup's answer is applied
   const lookupSeq = useRef(0);
+  // Re-checks wait for the startup lookup, which alone decides when loading ends
+  const bootstrapping = useRef(true);
 
   const setUser = useCallback((nextUser: User | null): void => {
     setSessionUser(nextUser?.id ?? null);
@@ -67,6 +69,7 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
         if (isLatest()) setUser(null);
       } finally {
         if (active) {
+          bootstrapping.current = false;
           setLoading(false);
         }
       }
@@ -101,6 +104,7 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
 
   // Adopts whichever account the cookie belongs to now
   const recheck = useCallback(async (): Promise<LookupOutcome> => {
+    if (bootstrapping.current) return 'stale';
     const version = sessionVersion.current;
     const lookup = ++lookupSeq.current;
     const isLatest = (): boolean =>
@@ -111,9 +115,9 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
       setUser(currentUser);
       return 'adopted';
     } catch (error: unknown) {
+      if (!isLatest()) return 'stale';
       // A network blip should not sign the user out; only a rejected session does
       if (!(error instanceof ApiError && error.status === 401)) return 'failed';
-      if (!isLatest()) return 'stale';
       setUser(null);
       return 'signedOut';
     }
