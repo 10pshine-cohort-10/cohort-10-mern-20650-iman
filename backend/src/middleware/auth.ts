@@ -24,7 +24,8 @@ export const clearAuthCookie = (res: Response): void => {
   res.clearCookie(COOKIE_NAME, baseCookieOptions());
 };
 
-// The page sends the account it is showing; refuse if the cookie now belongs to another one
+// The page sends the account it is showing; refuse if the cookie now belongs to another one.
+// Logout also sends the sign-in it is showing, so it cannot end a newer one to the same account.
 export const assertShownUser = (req: Request, statusCode: number): void => {
   const shownUser = req.headers["x-session-user"];
   if (req.user && typeof shownUser === "string" && shownUser !== req.user.id) {
@@ -33,6 +34,10 @@ export const assertShownUser = (req: Request, statusCode: number): void => {
       statusCode,
       "SESSION_CHANGED",
     );
+  }
+  const shownSession = req.headers["x-session-id"];
+  if (req.sessionId && typeof shownSession === "string" && shownSession !== req.sessionId) {
+    throw new AppError("You signed in again in another tab.", statusCode, "SESSION_CHANGED");
   }
 };
 
@@ -52,7 +57,9 @@ export const protect = asyncHandler(async (req: Request, _res: Response, next: N
 
   let userId: string;
   try {
-    userId = authService.verifyToken(token).id;
+    const payload = authService.verifyToken(token);
+    userId = payload.id;
+    req.sessionId = payload.sid;
   } catch {
     throw new AppError("Invalid or expired session. Please log in again.", 401, "INVALID_TOKEN");
   }
@@ -70,7 +77,9 @@ export const optionalAuth = asyncHandler(
     if (token) {
       let userId: string | undefined;
       try {
-        userId = authService.verifyToken(token).id;
+        const payload = authService.verifyToken(token);
+        userId = payload.id;
+        req.sessionId = payload.sid;
       } catch {
         req.user = undefined;
       }

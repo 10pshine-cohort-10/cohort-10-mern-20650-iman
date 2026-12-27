@@ -1,9 +1,14 @@
 import client from './client';
 import { ApiError, type ApiSuccessResponse } from '../types/api';
-import type { AuthUserData, LoginPayload, SignupPayload, User } from '../types/auth';
+import type { AuthSession, AuthUserData, LoginPayload, SignupPayload } from '../types/auth';
 
 const AUTH_COOKIE_LOCK = 'notes_auth_cookie';
 const AUTH_EPOCH_KEY = 'notes_auth_epoch';
+
+const toSession = ({ user, sessionId }: AuthUserData): AuthSession => ({
+  user,
+  sessionId: sessionId ?? null,
+});
 
 export const getAuthEpoch = (): string | null => {
   try {
@@ -32,28 +37,29 @@ const withAuthCookieLock = async <T>(task: () => Promise<T>): Promise<T> => {
   return task();
 };
 
-export const signupApi = (payload: SignupPayload): Promise<User> =>
+export const signupApi = (payload: SignupPayload): Promise<AuthSession> =>
   withAuthCookieLock(async () => {
     const response = await client.post<ApiSuccessResponse<AuthUserData>>(
       '/api/auth/signup',
       payload,
     );
     bumpAuthEpoch();
-    return response.data.data.user;
+    return toSession(response.data.data);
   });
 
-export const loginApi = (payload: LoginPayload): Promise<User> =>
+export const loginApi = (payload: LoginPayload): Promise<AuthSession> =>
   withAuthCookieLock(async () => {
     const response = await client.post<ApiSuccessResponse<AuthUserData>>(
       '/api/auth/login',
       payload,
     );
     bumpAuthEpoch();
-    return response.data.data.user;
+    return toSession(response.data.data);
   });
 
 export const logoutApi = (
   shownUserId: string | null,
+  shownSessionId: string | null,
   // undefined: not captured; null: captured before any sign-in stored an epoch
   expectedEpoch?: string | null,
 ): Promise<void> =>
@@ -62,12 +68,15 @@ export const logoutApi = (
       throw new ApiError('SESSION_CHANGED', 'Signed in again in another tab.', 409);
     }
     await client.post('/api/auth/logout', null, {
-      headers: shownUserId ? { 'X-Session-User': shownUserId } : {},
+      headers: {
+        ...(shownUserId && { 'X-Session-User': shownUserId }),
+        ...(shownSessionId && { 'X-Session-Id': shownSessionId }),
+      },
     });
     bumpAuthEpoch();
   });
 
-export const getMeApi = (): Promise<User> =>
+export const getMeApi = (): Promise<AuthSession> =>
   client
     .get<ApiSuccessResponse<AuthUserData>>('/api/users/me')
-    .then((response) => response.data.data.user);
+    .then((response) => toSession(response.data.data));

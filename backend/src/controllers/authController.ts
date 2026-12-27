@@ -9,17 +9,19 @@ export class AuthController {
   constructor(private readonly service: AuthService = authService) {}
 
   public signup = asyncHandler(async (req: Request, res: Response) => {
-    const { user, token } = await this.service.signup(req.body as SignupDTO);
+    const { user, token, sessionId } = await this.service.signup(req.body as SignupDTO);
     setAuthCookie(res, token);
-    res
-      .status(201)
-      .json({ success: true, message: "Account created successfully", data: { user } });
+    res.status(201).json({
+      success: true,
+      message: "Account created successfully",
+      data: { user, sessionId },
+    });
   });
 
   public login = asyncHandler(async (req: Request, res: Response) => {
-    const { user, token } = await this.service.login(req.body as LoginDTO);
+    const { user, token, sessionId } = await this.service.login(req.body as LoginDTO);
     setAuthCookie(res, token);
-    res.json({ success: true, message: "Logged in successfully", data: { user } });
+    res.json({ success: true, message: "Logged in successfully", data: { user, sessionId } });
   });
 
   public logout = (req: Request, res: Response): void => {
@@ -31,7 +33,7 @@ export class AuthController {
   };
 
   public getMe = (req: Request, res: Response): void => {
-    res.json({ success: true, data: { user: req.user } });
+    res.json({ success: true, data: { user: req.user, sessionId: req.sessionId } });
   };
 }
 
