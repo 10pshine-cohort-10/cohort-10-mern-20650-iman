@@ -95,11 +95,12 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
       } finally {
         if (active) {
           bootstrapping.current = false;
-          setLoading(false);
+          // A focus during startup may mean the cookie changed, so settle that check first
           if (recheckAfterStartup.current) {
             recheckAfterStartup.current = false;
-            void recheck();
+            await recheck();
           }
+          if (active) setLoading(false);
         }
       }
     };
