@@ -14,6 +14,8 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
   const [loading, setLoading] = useState<boolean>(true);
   // Bumped by login, signup and logout so an older getMe response cannot overwrite them
   const sessionVersion = useRef(0);
+  // Bumped by each identity lookup, so only the newest lookup's answer is applied
+  const lookupSeq = useRef(0);
 
   const setUser = useCallback((nextUser: User | null): void => {
     setSessionUser(nextUser?.id ?? null);
@@ -34,11 +36,14 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
 
   const refreshUser = useCallback(async (): Promise<void> => {
     const version = sessionVersion.current;
+    const lookup = ++lookupSeq.current;
+    const isLatest = (): boolean =>
+      version === sessionVersion.current && lookup === lookupSeq.current;
     try {
       const currentUser = await getMeApi();
-      if (version === sessionVersion.current) setUser(currentUser);
+      if (isLatest()) setUser(currentUser);
     } catch {
-      if (version === sessionVersion.current) setUser(null);
+      if (isLatest()) setUser(null);
     } finally {
       setLoading(false);
     }
@@ -97,18 +102,15 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
   useEffect(() => {
     const recheck = async (): Promise<void> => {
       const version = sessionVersion.current;
+      const lookup = ++lookupSeq.current;
+      const isLatest = (): boolean =>
+        version === sessionVersion.current && lookup === lookupSeq.current;
       try {
         const currentUser = await getMeApi();
-        if (version === sessionVersion.current) setUser(currentUser);
+        if (isLatest()) setUser(currentUser);
       } catch (error: unknown) {
         // A network blip should not sign the user out; only a rejected session does
-        if (
-          error instanceof ApiError &&
-          error.status === 401 &&
-          version === sessionVersion.current
-        ) {
-          setUser(null);
-        }
+        if (error instanceof ApiError && error.status === 401 && isLatest()) setUser(null);
       }
     };
     const onRecheck = (): void => {

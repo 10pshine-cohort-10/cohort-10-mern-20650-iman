@@ -54,10 +54,11 @@ export const loginApi = (payload: LoginPayload): Promise<User> =>
 
 export const logoutApi = (
   shownUserId: string | null,
-  expectedEpoch: string | null = null,
+  // undefined: not captured; null: captured before any sign-in stored an epoch
+  expectedEpoch?: string | null,
 ): Promise<void> =>
   withAuthCookieLock(async () => {
-    if (expectedEpoch !== null && getAuthEpoch() !== expectedEpoch) {
+    if (expectedEpoch !== undefined && getAuthEpoch() !== expectedEpoch) {
       throw new ApiError('SESSION_CHANGED', 'Signed in again in another tab.', 409);
     }
     await client.post('/api/auth/logout', null, {
