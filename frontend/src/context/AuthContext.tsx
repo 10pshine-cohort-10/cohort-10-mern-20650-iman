@@ -24,8 +24,13 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
   // Re-checks wait for the startup lookup, which alone decides when loading ends
   const bootstrapping = useRef(true);
   const recheckAfterStartup = useRef(false);
+  // Session epoch of the sign-in this tab shows, so Logout cannot end a later one it never saw
+  const adoptedEpoch = useRef<string | null>(null);
 
-  const setUser = useCallback((nextUser: User | null): void => {
+  // Lookups pass the epoch read before their request, so a sign-in that lands meanwhile
+  // counts as unseen
+  const setUser = useCallback((nextUser: User | null, epoch = getAuthEpoch()): void => {
+    adoptedEpoch.current = epoch;
     setSessionUser(nextUser?.id ?? null);
     setUserState(nextUser);
     setSessionCheckFailed(false);
@@ -53,10 +58,11 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
     const lookup = ++lookupSeq.current;
     const isLatest = (): boolean =>
       version === sessionVersion.current && lookup === lookupSeq.current;
+    const epoch = getAuthEpoch();
     try {
       const currentUser = await getMeApi();
       if (!isLatest()) return 'stale';
-      setUser(currentUser);
+      setUser(currentUser, epoch);
       return 'adopted';
     } catch (error: unknown) {
       if (!isLatest()) return 'stale';
@@ -82,9 +88,10 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
       active && version === sessionVersion.current && lookup === lookupSeq.current;
 
     const loadCurrentUser = async (): Promise<void> => {
+      const epoch = getAuthEpoch();
       try {
         const currentUser = await getMeApi();
-        if (isLatest()) setUser(currentUser);
+        if (isLatest()) setUser(currentUser, epoch);
       } catch (error: unknown) {
         if (!isLatest()) return;
         if (error instanceof ApiError && error.status === 401) setUser(null);
@@ -155,13 +162,13 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
 
   // Only clear the session once the server has cleared the cookie; callers handle failures
   const logout = useCallback((): Promise<void> => {
-    // Bound to the account and session epoch at click time so a queued or delayed click
-    // cannot sign out a fresh sign-in (even to the same account) that ran ahead in the lock.
+    // Bound to the account and session epoch this tab adopted, so a click cannot sign out
+    // a newer sign-in (even to the same account) that this tab has not picked up yet
     const shownUserId = getSessionUser();
-    const clickEpoch = getAuthEpoch();
+    const shownEpoch = adoptedEpoch.current;
     return inOrder(async () => {
       try {
-        await logoutApi(shownUserId, clickEpoch);
+        await logoutApi(shownUserId, shownEpoch);
       } catch (error: unknown) {
         // Another tab signed in as someone else: show that account rather than a sign-out
         // that the next session check would undo

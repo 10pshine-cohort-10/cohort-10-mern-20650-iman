@@ -72,11 +72,12 @@ const DashboardPage = (): React.JSX.Element => {
     if (pendingIds.has(note.id)) return;
     setPendingIds((prev) => new Set(prev).add(note.id));
     setError(null);
+    const sentVersion = listVersion.current;
     try {
       const trashed = await softDeleteNoteApi(note);
-      // A list request still on its way may predate this trash, so fetch again instead of
-      // dropping it and leaving the page loading
-      if (loadPending.current) void loadNotes();
+      // The list was loaded or changed while this request was out, so it may already show a
+      // later state of the note (or still be loading): fetch again instead of trusting it
+      if (loadPending.current || listVersion.current !== sentVersion) void loadNotes();
       else listVersion.current += 1;
       setNotes((prev) => prev.filter((item) => item.id !== note.id));
       setToast(trashed);

@@ -28,7 +28,7 @@ const Navbar = (): React.JSX.Element => {
     } catch (err: unknown) {
       window.alert(
         err instanceof ApiError && err.code === 'SESSION_CHANGED'
-          ? 'Another tab signed in to a different account, which is now shown. Sign out again to end that session.'
+          ? 'Another tab signed in again, and that session is now shown. Sign out again to end it.'
           : 'Could not sign out. Check your connection and try again.',
       );
     }
