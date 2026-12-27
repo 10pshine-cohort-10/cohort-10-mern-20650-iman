@@ -35,8 +35,9 @@ export const assertShownUser = (req: Request, statusCode: number): void => {
       "SESSION_CHANGED",
     );
   }
+  // "none" marks a sign-in from before session IDs, so it cannot end a newer one either
   const shownSession = req.headers["x-session-id"];
-  if (req.sessionId && typeof shownSession === "string" && shownSession !== req.sessionId) {
+  if (req.user && typeof shownSession === "string" && shownSession !== (req.sessionId ?? "none")) {
     throw new AppError("You signed in again in another tab.", statusCode, "SESSION_CHANGED");
   }
 };

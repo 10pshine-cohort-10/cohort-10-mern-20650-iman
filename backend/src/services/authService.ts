@@ -73,7 +73,7 @@ export class AuthService {
     );
 
     if (!user || !passwordMatches) {
-      logger.warn({ email: dto.email, event: "user.login_failed" }, "Failed login attempt");
+      logger.warn({ event: "user.login_failed" }, "Failed login attempt");
       throw invalidCredentials();
     }
 

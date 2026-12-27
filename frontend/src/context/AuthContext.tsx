@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { getAuthEpoch, getMeApi, loginApi, logoutApi, signupApi } from '../api/authApi';
+import { getMeApi, loginApi, logoutApi, signupApi } from '../api/authApi';
 import { getSessionUser, setSessionUser, setUnauthorizedHandler } from '../api/client';
 import { AuthContext } from './authContextDef';
 import { ApiError } from '../types/api';
@@ -24,15 +24,10 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
   // Re-checks wait for the startup lookup, which alone decides when loading ends
   const bootstrapping = useRef(true);
   const recheckAfterStartup = useRef(false);
-  // Session epoch of the sign-in this tab shows, so Logout cannot end a later one it never saw
-  const adoptedEpoch = useRef<string | null>(null);
-  // Server ID of that sign-in, which Logout sends so it works even without localStorage
+  // Server ID of the sign-in this tab shows, sent by Logout so it cannot end a newer one
   const adoptedSessionId = useRef<string | null>(null);
 
-  // Lookups pass the epoch read before their request, so a sign-in that lands meanwhile
-  // counts as unseen
-  const setUser = useCallback((session: AuthSession | null, epoch = getAuthEpoch()): void => {
-    adoptedEpoch.current = epoch;
+  const setUser = useCallback((session: AuthSession | null): void => {
     adoptedSessionId.current = session?.sessionId ?? null;
     setSessionUser(session?.user.id ?? null);
     setUserState(session?.user ?? null);
@@ -61,11 +56,10 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
     const lookup = ++lookupSeq.current;
     const isLatest = (): boolean =>
       version === sessionVersion.current && lookup === lookupSeq.current;
-    const epoch = getAuthEpoch();
     try {
       const session = await getMeApi();
       if (!isLatest()) return 'stale';
-      setUser(session, epoch);
+      setUser(session);
       return 'adopted';
     } catch (error: unknown) {
       if (!isLatest()) return 'stale';
@@ -91,10 +85,9 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
       active && version === sessionVersion.current && lookup === lookupSeq.current;
 
     const loadCurrentUser = async (): Promise<void> => {
-      const epoch = getAuthEpoch();
       try {
         const session = await getMeApi();
-        if (isLatest()) setUser(session, epoch);
+        if (isLatest()) setUser(session);
       } catch (error: unknown) {
         if (!isLatest()) return;
         if (error instanceof ApiError && error.status === 401) setUser(null);
@@ -165,14 +158,13 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
 
   // Only clear the session once the server has cleared the cookie; callers handle failures
   const logout = useCallback((): Promise<void> => {
-    // Bound to the account and session epoch this tab adopted, so a click cannot sign out
-    // a newer sign-in (even to the same account) that this tab has not picked up yet
+    // Bound to the account and sign-in this tab shows, so a click cannot sign out a newer
+    // sign-in (even to the same account) that this tab has not picked up yet
     const shownUserId = getSessionUser();
     const shownSessionId = adoptedSessionId.current;
-    const shownEpoch = adoptedEpoch.current;
     return inOrder(async () => {
       try {
-        await logoutApi(shownUserId, shownSessionId, shownEpoch);
+        await logoutApi(shownUserId, shownSessionId);
       } catch (error: unknown) {
         // Another tab signed in as someone else: show that account rather than a sign-out
         // that the next session check would undo
