@@ -9,9 +9,12 @@ const NoteDetailPage = (): React.JSX.Element => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
-  const [note, setNote] = useState<Note | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  // Tagged with the id it was loaded for, so a previous route's note is never shown or saved
+  const [loaded, setLoaded] = useState<{
+    id: string;
+    note: Note | null;
+    error: string | null;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -25,17 +28,11 @@ const NoteDetailPage = (): React.JSX.Element => {
     const loadNote = async (): Promise<void> => {
       try {
         const fetched = await getNoteByIdApi(id);
-        if (active) {
-          setNote(fetched);
-          setLoadError(null);
-        }
+        if (active) setLoaded({ id, note: fetched, error: null });
       } catch (err: unknown) {
         if (active) {
-          setLoadError(err instanceof ApiError ? err.message : 'Failed to load note.');
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
+          const error = err instanceof ApiError ? err.message : 'Failed to load note.';
+          setLoaded({ id, note: null, error });
         }
       }
     };
@@ -47,12 +44,17 @@ const NoteDetailPage = (): React.JSX.Element => {
     };
   }, [id]);
 
+  const current = loaded?.id === id ? loaded : null;
+  const loading = !current;
+  const note = current?.note ?? null;
+  const loadError = current?.error ?? null;
+
   const handleUpdate = async (title: string, content: string): Promise<void> => {
-    if (!id) return;
+    if (!note) return;
     setSaving(true);
     setSaveError(null);
     try {
-      await updateNoteApi(id, { title, content });
+      await updateNoteApi(note, { title, content });
       navigate('/', { replace: true });
     } catch (err: unknown) {
       setSaveError(err instanceof ApiError ? err.message : 'Failed to save changes.');
