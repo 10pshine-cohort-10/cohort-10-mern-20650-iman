@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import bcryptjs from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { userRepository, type UserRepository } from "../repositories/userRepository.js";
@@ -11,6 +12,7 @@ import type { AuthenticatedUser, JwtPayload } from "../types/auth.js";
 export interface AuthResult {
   user: AuthenticatedUser;
   token: string;
+  sessionId: string;
 }
 
 const toAuthUser = (user: IUser): AuthenticatedUser => ({
@@ -32,11 +34,14 @@ const invalidCredentials = (): AppError =>
 export class AuthService {
   constructor(private readonly userRepo: UserRepository = userRepository) {}
 
-  public signToken(userId: string): string {
-    return jwt.sign({ id: userId }, env.jwtSecret, {
+  // Each sign-in gets its own session ID, so a tab can prove which sign-in it is showing
+  private startSession(user: AuthenticatedUser): AuthResult {
+    const sessionId = randomUUID();
+    const token = jwt.sign({ id: user.id, sid: sessionId }, env.jwtSecret, {
       algorithm: JWT_ALGORITHM,
       expiresIn: env.jwtExpiresIn,
     } as jwt.SignOptions);
+    return { user, token, sessionId };
   }
 
   public verifyToken(token: string): JwtPayload {
@@ -57,7 +62,7 @@ export class AuthService {
 
     const authUser = toAuthUser(user);
     logger.info({ userId: authUser.id, event: "user.signup" }, "User signed up");
-    return { user: authUser, token: this.signToken(authUser.id) };
+    return this.startSession(authUser);
   }
 
   public async login(dto: LoginDTO): Promise<AuthResult> {
@@ -68,13 +73,13 @@ export class AuthService {
     );
 
     if (!user || !passwordMatches) {
-      logger.warn({ email: dto.email, event: "user.login_failed" }, "Failed login attempt");
+      logger.warn({ event: "user.login_failed" }, "Failed login attempt");
       throw invalidCredentials();
     }
 
     const authUser = toAuthUser(user);
     logger.info({ userId: authUser.id, event: "user.login" }, "User logged in");
-    return { user: authUser, token: this.signToken(authUser.id) };
+    return this.startSession(authUser);
   }
 
   public async getCurrentUser(userId: string): Promise<AuthenticatedUser & { createdAt: Date }> {

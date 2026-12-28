@@ -7,6 +7,8 @@ import { ApiError } from '../types/api';
 interface LocationState {
   from?: {
     pathname?: string;
+    search?: string;
+    hash?: string;
   };
 }
 
@@ -29,7 +31,10 @@ const LoginPage = (): React.JSX.Element => {
   const [submitting, setSubmitting] = useState(false);
 
   const state = location.state as LocationState | null;
-  const redirectTo = state?.from?.pathname || '/';
+  const from = state?.from;
+  const redirectTo = from?.pathname
+    ? `${from.pathname}${from.search ?? ''}${from.hash ?? ''}`
+    : '/';
 
   if (!loading && user) {
     return <Navigate to={redirectTo} replace />;
@@ -66,9 +71,7 @@ const LoginPage = (): React.JSX.Element => {
       await login({ email: email.trim().toLowerCase(), password });
       navigate(redirectTo, { replace: true });
     } catch (err: unknown) {
-      setApiError(
-        err instanceof ApiError ? err.message : 'Unable to sign in. Please try again.',
-      );
+      setApiError(err instanceof ApiError ? err.message : 'Unable to sign in. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -117,6 +120,7 @@ const LoginPage = (): React.JSX.Element => {
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);
+                setApiError(null);
                 if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
               }}
               placeholder="you@example.com"
@@ -142,6 +146,7 @@ const LoginPage = (): React.JSX.Element => {
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
+                setApiError(null);
                 if (fieldErrors.password)
                   setFieldErrors((prev) => ({ ...prev, password: undefined }));
               }}

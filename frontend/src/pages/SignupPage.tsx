@@ -126,6 +126,7 @@ const SignupPage = (): React.JSX.Element => {
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
+                setApiError(null);
                 if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }));
               }}
               placeholder="Jane Doe"
@@ -151,6 +152,7 @@ const SignupPage = (): React.JSX.Element => {
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);
+                setApiError(null);
                 if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
               }}
               placeholder="you@example.com"
@@ -176,6 +178,7 @@ const SignupPage = (): React.JSX.Element => {
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
+                setApiError(null);
                 if (fieldErrors.password)
                   setFieldErrors((prev) => ({ ...prev, password: undefined }));
               }}
