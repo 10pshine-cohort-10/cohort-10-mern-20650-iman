@@ -45,7 +45,7 @@ const NoteCard = ({ note, onDelete, deleting = false }: NoteCardProps): React.JS
 
         {note.tags.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">
-            {note.tags.slice(0, 4).map((tag) => (
+            {[...new Set(note.tags)].slice(0, 4).map((tag) => (
               <span
                 key={tag}
                 className="rounded-md bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300"

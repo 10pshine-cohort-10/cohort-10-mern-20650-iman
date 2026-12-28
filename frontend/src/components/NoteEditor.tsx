@@ -33,6 +33,7 @@ const NoteEditor = ({
 
   const editor = useEditor({
     extensions: [StarterKit],
+    shouldRerenderOnTransaction: true,
     content: sanitizeHtml(initialContent),
     editorProps: {
       attributes: {
