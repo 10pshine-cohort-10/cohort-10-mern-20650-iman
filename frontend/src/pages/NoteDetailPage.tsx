@@ -1,13 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getNoteByIdApi, updateNoteApi } from '../api/notesApi';
 import NoteEditor from '../components/NoteEditor';
 import { ApiError } from '../types/api';
 import type { Note } from '../types/note';
 
-const NoteDetailPage = (): React.JSX.Element => {
-  const { id } = useParams<{ id: string }>();
+interface NoteDetailProps {
+  id: string | undefined;
+}
+
+const NoteDetail = ({ id }: NoteDetailProps): React.JSX.Element => {
   const navigate = useNavigate();
+  // Cleared when the route moves to another note, so a late save or reload changes nothing
+  const mounted = useRef(true);
 
   // Tagged with the id it was loaded for, so a previous route's note is never shown or saved
   const [loaded, setLoaded] = useState<{
@@ -19,6 +24,13 @@ const NoteDetailPage = (): React.JSX.Element => {
   const [saveError, setSaveError] = useState<string | null>(null);
   // Edits refused because the note changed elsewhere; kept until the user picks a version
   const [draft, setDraft] = useState<{ title: string; content: string } | null>(null);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!id) {
@@ -56,8 +68,9 @@ const NoteDetailPage = (): React.JSX.Element => {
     setSaveError(null);
     try {
       await updateNoteApi(base, { title, content });
-      navigate('/', { replace: true });
+      if (mounted.current) navigate('/', { replace: true });
     } catch (err: unknown) {
+      if (!mounted.current) return;
       if (err instanceof ApiError && err.code === 'NOTE_CHANGED') setDraft({ title, content });
       setSaveError(err instanceof ApiError ? err.message : 'Failed to save changes.');
       setSaving(false);
@@ -73,11 +86,14 @@ const NoteDetailPage = (): React.JSX.Element => {
     if (!note) return;
     try {
       const latest = await getNoteByIdApi(note.id);
+      if (!mounted.current) return;
       setLoaded({ id: note.id, note: latest, error: null });
       setDraft(null);
       setSaveError(null);
     } catch (err: unknown) {
-      setSaveError(err instanceof ApiError ? err.message : 'Failed to load the latest version.');
+      if (mounted.current) {
+        setSaveError(err instanceof ApiError ? err.message : 'Failed to load the latest version.');
+      }
     }
   };
 
@@ -86,9 +102,11 @@ const NoteDetailPage = (): React.JSX.Element => {
     if (!note || !draft) return;
     try {
       const latest = await getNoteByIdApi(note.id);
-      await save(latest, draft.title, draft.content);
+      if (mounted.current) await save(latest, draft.title, draft.content);
     } catch (err: unknown) {
-      setSaveError(err instanceof ApiError ? err.message : 'Failed to load the latest version.');
+      if (mounted.current) {
+        setSaveError(err instanceof ApiError ? err.message : 'Failed to load the latest version.');
+      }
     }
   };
 
@@ -185,6 +203,12 @@ const NoteDetailPage = (): React.JSX.Element => {
       />
     </section>
   );
+};
+
+// A new note id remounts the page, so save state and drafts never carry over between notes
+const NoteDetailPage = (): React.JSX.Element => {
+  const { id } = useParams<{ id: string }>();
+  return <NoteDetail key={id} id={id} />;
 };
 
 export default NoteDetailPage;
