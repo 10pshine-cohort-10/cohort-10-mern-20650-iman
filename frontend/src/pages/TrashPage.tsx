@@ -95,7 +95,7 @@ const TrashPage = (): React.JSX.Element => {
     setBusyId(note.id);
     setError(null);
     try {
-      await restoreNoteApi(note.id);
+      await restoreNoteApi(note);
       setNotes((prev) => prev.filter((item) => item.id !== note.id));
       setStatusMessage(`Restored "${note.title}" back to your dashboard.`);
     } catch (err: unknown) {
