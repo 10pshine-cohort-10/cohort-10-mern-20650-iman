@@ -17,6 +17,8 @@ const NoteDetailPage = (): React.JSX.Element => {
   } | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // Edits refused because the note changed elsewhere; kept until the user picks a version
+  const [draft, setDraft] = useState<{ title: string; content: string } | null>(null);
 
   useEffect(() => {
     if (!id) {
@@ -49,16 +51,44 @@ const NoteDetailPage = (): React.JSX.Element => {
   const note = current?.note ?? null;
   const loadError = current?.error ?? null;
 
-  const handleUpdate = async (title: string, content: string): Promise<void> => {
-    if (!note) return;
+  const save = async (base: Note, title: string, content: string): Promise<void> => {
     setSaving(true);
     setSaveError(null);
     try {
-      await updateNoteApi(note, { title, content });
+      await updateNoteApi(base, { title, content });
       navigate('/', { replace: true });
     } catch (err: unknown) {
+      if (err instanceof ApiError && err.code === 'NOTE_CHANGED') setDraft({ title, content });
       setSaveError(err instanceof ApiError ? err.message : 'Failed to save changes.');
       setSaving(false);
+    }
+  };
+
+  const handleUpdate = async (title: string, content: string): Promise<void> => {
+    if (note) await save(note, title, content);
+  };
+
+  // Shows the latest saved version in the editor and drops the refused edits
+  const handleLoadLatest = async (): Promise<void> => {
+    if (!note) return;
+    try {
+      const latest = await getNoteByIdApi(note.id);
+      setLoaded({ id: note.id, note: latest, error: null });
+      setDraft(null);
+      setSaveError(null);
+    } catch (err: unknown) {
+      setSaveError(err instanceof ApiError ? err.message : 'Failed to load the latest version.');
+    }
+  };
+
+  // Replaces the latest saved version with the refused edits, as the user chose to
+  const handleKeepMine = async (): Promise<void> => {
+    if (!note || !draft) return;
+    try {
+      const latest = await getNoteByIdApi(note.id);
+      await save(latest, draft.title, draft.content);
+    } catch (err: unknown) {
+      setSaveError(err instanceof ApiError ? err.message : 'Failed to load the latest version.');
     }
   };
 
@@ -116,8 +146,35 @@ const NoteDetailPage = (): React.JSX.Element => {
         </p>
       </div>
 
+      {draft && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          <span>This note was changed somewhere else. Your edits are still in the editor.</span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void handleLoadLatest()}
+              className="cursor-pointer rounded-md border border-amber-400 px-3 py-1 font-medium disabled:opacity-60"
+            >
+              Load latest and discard my edits
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void handleKeepMine()}
+              className="cursor-pointer rounded-md bg-amber-600 px-3 py-1 font-medium text-white disabled:opacity-60"
+            >
+              Save my edits over it
+            </button>
+          </div>
+        </div>
+      )}
+
       <NoteEditor
-        key={note.id}
+        key={`${note.id}-${note.updatedAt}`}
         initialTitle={note.title}
         initialContent={note.content}
         submitLabel="Save Changes"

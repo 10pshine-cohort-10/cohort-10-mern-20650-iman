@@ -222,7 +222,7 @@ If the root password was ever a placeholder such as `change_me`, change it too:
 use admin
 db.changeUserPassword("<root_username>", passwordPrompt())
 ```
-Then list the notes indexes. Drop any `deletedAt` index whose `expireAfterSeconds` is not `2592000` (30 days) or that has a `partialFilterExpression`, and any text index whose `weights` are not exactly `title` and `plainText` or that has a `partialFilterExpression` (MongoDB allows only one text index, so a different one blocks the search index); the backend creates the right ones at startup:
+Then list the notes indexes. Drop any `deletedAt` index whose `expireAfterSeconds` is not `2592000` (30 days) or that has a `partialFilterExpression`, and any text index whose key has fields other than `_fts` and `_ftsx`, whose `weights` are not exactly `title` and `plainText`, or that has a `partialFilterExpression` (MongoDB allows only one text index, so a different one blocks the search index); the backend creates the right ones at startup:
 ```js
 use notes_db
 db.notes.getIndexes()
