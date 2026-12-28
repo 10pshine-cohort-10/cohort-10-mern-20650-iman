@@ -9,6 +9,8 @@ interface NoteEditorProps {
   initialContent?: string;
   submitLabel?: string;
   submitting?: boolean;
+  // Read-only without saving, e.g. while a save conflict waits for the user's choice
+  locked?: boolean;
   error?: string | null;
   onSubmit: (title: string, content: string) => Promise<void> | void;
   onCancel: () => void;
@@ -19,10 +21,12 @@ const NoteEditor = ({
   initialContent = '',
   submitLabel = 'Save Note',
   submitting = false,
+  locked = false,
   error = null,
   onSubmit,
   onCancel,
 }: NoteEditorProps): React.JSX.Element => {
+  const readOnly = submitting || locked;
   const [title, setTitle] = useState(initialTitle);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -41,8 +45,8 @@ const NoteEditor = ({
 
   // Lock the content while saving; a failed save unlocks it for another try
   useEffect(() => {
-    editor?.setEditable(!submitting);
-  }, [editor, submitting]);
+    editor?.setEditable(!readOnly);
+  }, [editor, readOnly]);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
@@ -94,7 +98,7 @@ const NoteEditor = ({
           type="text"
           value={title}
           maxLength={200}
-          disabled={submitting}
+          disabled={readOnly}
           onChange={(e) => {
             setTitle(e.target.value);
             if (titleError) setTitleError(null);
@@ -113,7 +117,7 @@ const NoteEditor = ({
           Content
         </span>
         <div className="overflow-hidden rounded-xl border border-gray-300 bg-white transition focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20 dark:border-gray-700 dark:bg-gray-900">
-          <EditorToolbar editor={editor} disabled={submitting} />
+          <EditorToolbar editor={editor} disabled={readOnly} />
           <EditorContent editor={editor} />
         </div>
       </div>
@@ -129,7 +133,7 @@ const NoteEditor = ({
         </button>
         <button
           type="submit"
-          disabled={submitting}
+          disabled={readOnly}
           className="cursor-pointer rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting ? 'Saving...' : submitLabel}

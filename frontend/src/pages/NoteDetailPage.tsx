@@ -83,7 +83,8 @@ const NoteDetail = ({ id }: NoteDetailProps): React.JSX.Element => {
 
   // Shows the latest saved version in the editor and drops the refused edits
   const handleLoadLatest = async (): Promise<void> => {
-    if (!note) return;
+    if (!note || saving) return;
+    setSaving(true);
     try {
       const latest = await getNoteByIdApi(note.id);
       if (!mounted.current) return;
@@ -94,18 +95,23 @@ const NoteDetail = ({ id }: NoteDetailProps): React.JSX.Element => {
       if (mounted.current) {
         setSaveError(err instanceof ApiError ? err.message : 'Failed to load the latest version.');
       }
+    } finally {
+      if (mounted.current) setSaving(false);
     }
   };
 
-  // Replaces the latest saved version with the refused edits, as the user chose to
+  // Replaces the latest saved version with the refused edits, as the user chose to.
+  // The editor stays locked during a conflict, so the draft is exactly what the user sees.
   const handleKeepMine = async (): Promise<void> => {
-    if (!note || !draft) return;
+    if (!note || !draft || saving) return;
+    setSaving(true);
     try {
       const latest = await getNoteByIdApi(note.id);
       if (mounted.current) await save(latest, draft.title, draft.content);
     } catch (err: unknown) {
       if (mounted.current) {
         setSaveError(err instanceof ApiError ? err.message : 'Failed to load the latest version.');
+        setSaving(false);
       }
     }
   };
@@ -197,6 +203,7 @@ const NoteDetail = ({ id }: NoteDetailProps): React.JSX.Element => {
         initialContent={note.content}
         submitLabel="Save Changes"
         submitting={saving}
+        locked={draft !== null}
         error={saveError}
         onSubmit={handleUpdate}
         onCancel={() => navigate('/')}
