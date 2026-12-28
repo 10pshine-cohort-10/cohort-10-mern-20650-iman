@@ -18,4 +18,11 @@ export interface LoginPayload {
 
 export interface AuthUserData {
   user: User;
+  sessionId?: string;
+}
+
+// The signed-in account plus the server's ID for this sign-in (null for older cookies)
+export interface AuthSession {
+  user: User;
+  sessionId: string | null;
 }

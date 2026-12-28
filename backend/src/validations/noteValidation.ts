@@ -7,7 +7,7 @@ const title = z
   .min(1, "Title cannot be empty")
   .max(200, "Title cannot exceed 200 characters");
 const color = z.enum(ALLOWED_NOTE_COLORS);
-const tags = z.array(z.string().trim().min(1));
+const tags = z.array(z.string().trim().toLowerCase().min(1));
 
 export const createNoteSchema = z.object({
   title,
@@ -39,6 +39,12 @@ export const noteFilterSchema = z.object({
   search: z.string().trim().optional(),
 });
 
-export const permanentDeleteSchema = z.object({
+// Restore and permanent delete name the trash entry they act on, as returned by the trash list
+export const trashEntrySchema = z.object({
   deletedAt: z.iso.datetime().transform((value) => new Date(value)),
+});
+
+// Editing and moving to trash name the version of the note the client saw
+export const noteVersionSchema = z.object({
+  updatedAt: z.iso.datetime().transform((value) => new Date(value)),
 });
