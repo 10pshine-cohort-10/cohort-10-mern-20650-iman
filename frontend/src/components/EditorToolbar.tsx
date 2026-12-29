@@ -2,6 +2,7 @@ import type { Editor } from '@tiptap/react';
 
 interface EditorToolbarProps {
   editor: Editor | null;
+  disabled?: boolean;
 }
 
 interface ToolbarAction {
@@ -12,7 +13,10 @@ interface ToolbarAction {
   onClick: () => void;
 }
 
-const EditorToolbar = ({ editor }: EditorToolbarProps): React.JSX.Element | null => {
+const EditorToolbar = ({
+  editor,
+  disabled = false,
+}: EditorToolbarProps): React.JSX.Element | null => {
   if (!editor) {
     return null;
   }
@@ -90,7 +94,7 @@ const EditorToolbar = ({ editor }: EditorToolbarProps): React.JSX.Element | null
     >
       {actions.map((action) => {
         const active = action.isActive();
-        const disabled = action.isDisabled ? action.isDisabled() : false;
+        const actionDisabled = disabled || (action.isDisabled ? action.isDisabled() : false);
 
         return (
           <button
@@ -99,7 +103,7 @@ const EditorToolbar = ({ editor }: EditorToolbarProps): React.JSX.Element | null
             title={action.title}
             aria-label={action.title}
             aria-pressed={active}
-            disabled={disabled}
+            disabled={actionDisabled}
             onClick={action.onClick}
             className={[
               'cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40',

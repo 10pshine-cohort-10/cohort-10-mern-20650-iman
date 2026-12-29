@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import EditorToolbar from './EditorToolbar';
@@ -9,6 +9,8 @@ interface NoteEditorProps {
   initialContent?: string;
   submitLabel?: string;
   submitting?: boolean;
+  // Read-only without saving, e.g. while a save conflict waits for the user's choice
+  locked?: boolean;
   error?: string | null;
   onSubmit: (title: string, content: string) => Promise<void> | void;
   onCancel: () => void;
@@ -19,16 +21,19 @@ const NoteEditor = ({
   initialContent = '',
   submitLabel = 'Save Note',
   submitting = false,
+  locked = false,
   error = null,
   onSubmit,
   onCancel,
 }: NoteEditorProps): React.JSX.Element => {
+  const readOnly = submitting || locked;
   const [title, setTitle] = useState(initialTitle);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const editor = useEditor({
     extensions: [StarterKit],
+    shouldRerenderOnTransaction: true,
     content: sanitizeHtml(initialContent),
     editorProps: {
       attributes: {
@@ -38,6 +43,11 @@ const NoteEditor = ({
       },
     },
   });
+
+  // Lock the content while saving; a failed save unlocks it for another try
+  useEffect(() => {
+    editor?.setEditable(!readOnly);
+  }, [editor, readOnly]);
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
@@ -89,13 +99,14 @@ const NoteEditor = ({
           type="text"
           value={title}
           maxLength={200}
+          disabled={readOnly}
           onChange={(e) => {
             setTitle(e.target.value);
             if (titleError) setTitleError(null);
           }}
           placeholder="Untitled note..."
           aria-invalid={Boolean(titleError)}
-          className="mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-base font-semibold text-gray-900 placeholder-gray-400 transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:placeholder-gray-500"
+          className="mt-1.5 block w-full rounded-lg border border-gray-300 bg-white px-3.5 py-2.5 text-base font-semibold text-gray-900 placeholder-gray-400 transition disabled:opacity-60 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:placeholder-gray-500"
         />
         {titleError && (
           <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">{titleError}</p>
@@ -107,7 +118,7 @@ const NoteEditor = ({
           Content
         </span>
         <div className="overflow-hidden rounded-xl border border-gray-300 bg-white transition focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/20 dark:border-gray-700 dark:bg-gray-900">
-          <EditorToolbar editor={editor} />
+          <EditorToolbar editor={editor} disabled={readOnly} />
           <EditorContent editor={editor} />
         </div>
       </div>
@@ -123,7 +134,7 @@ const NoteEditor = ({
         </button>
         <button
           type="submit"
-          disabled={submitting}
+          disabled={readOnly}
           className="cursor-pointer rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {submitting ? 'Saving...' : submitLabel}

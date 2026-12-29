@@ -41,7 +41,7 @@ const TrashPage = (): React.JSX.Element => {
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
@@ -92,21 +92,27 @@ const TrashPage = (): React.JSX.Element => {
   };
 
   const handleRestore = async (note: Note): Promise<void> => {
-    setBusyId(note.id);
+    if (pendingIds.has(note.id)) return;
+    setPendingIds((prev) => new Set(prev).add(note.id));
     setError(null);
     try {
-      await restoreNoteApi(note.id);
+      await restoreNoteApi(note);
       setNotes((prev) => prev.filter((item) => item.id !== note.id));
       setStatusMessage(`Restored "${note.title}" back to your dashboard.`);
     } catch (err: unknown) {
       setError(err instanceof ApiError ? err.message : 'Could not restore note.');
     } finally {
-      setBusyId(null);
+      setPendingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(note.id);
+        return next;
+      });
     }
   };
 
   const handlePermanentDelete = async (note: Note): Promise<void> => {
-    setBusyId(note.id);
+    if (pendingIds.has(note.id)) return;
+    setPendingIds((prev) => new Set(prev).add(note.id));
     setError(null);
     try {
       await permanentDeleteNoteApi(note);
@@ -116,7 +122,11 @@ const TrashPage = (): React.JSX.Element => {
     } catch (err: unknown) {
       setError(err instanceof ApiError ? err.message : 'Could not permanently delete note.');
     } finally {
-      setBusyId(null);
+      setPendingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(note.id);
+        return next;
+      });
     }
   };
 
@@ -196,7 +206,7 @@ const TrashPage = (): React.JSX.Element => {
         <div className="space-y-4">
           {notes.map((note) => {
             const safeHtml = sanitizeHtml(note.content || '');
-            const isBusy = busyId === note.id;
+            const isBusy = pendingIds.has(note.id);
             const isConfirming = confirmDeleteId === note.id;
 
             return (
