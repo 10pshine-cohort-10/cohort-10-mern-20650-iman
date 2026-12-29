@@ -26,29 +26,30 @@ const ProfilePage = (): React.JSX.Element => {
     let active = true;
 
     const loadProfile = async (): Promise<void> => {
-      try {
-        const [me, activeNotes, trashedNotes] = await Promise.all([
-          getMeApi(),
-          getNotesApi(),
-          getTrashNotesApi(),
-        ]);
-        if (active) {
-          setProfile(me.user);
-          setStats({
-            activeCount: activeNotes.length,
-            trashCount: trashedNotes.length,
-          });
-          setError(null);
-        }
-      } catch (err: unknown) {
-        if (active) {
-          setError(err instanceof ApiError ? err.message : 'Failed to load profile details.');
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
+      const [me, activeNotes, trashedNotes] = await Promise.allSettled([
+        getMeApi(),
+        getNotesApi(),
+        getTrashNotesApi(),
+      ]);
+      if (!active) return;
+      if (me.status === 'fulfilled') setProfile(me.value.user);
+      if (activeNotes.status === 'fulfilled' && trashedNotes.status === 'fulfilled') {
+        setStats({
+          activeCount: activeNotes.value.length,
+          trashCount: trashedNotes.value.length,
+        });
       }
+      const failed = [me, activeNotes, trashedNotes].find(
+        (result): result is PromiseRejectedResult => result.status === 'rejected',
+      );
+      if (failed) {
+        setError(
+          failed.reason instanceof ApiError
+            ? failed.reason.message
+            : 'Failed to load profile details.',
+        );
+      }
+      setLoading(false);
     };
 
     void loadProfile();

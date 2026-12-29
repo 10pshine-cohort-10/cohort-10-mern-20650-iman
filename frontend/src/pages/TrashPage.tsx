@@ -1,10 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  getTrashNotesApi,
-  permanentDeleteNoteApi,
-  restoreNoteApi,
-} from '../api/notesApi';
+import { getTrashNotesApi, permanentDeleteNoteApi, restoreNoteApi } from '../api/notesApi';
 import { ApiError } from '../types/api';
 import type { Note } from '../types/note';
 import { sanitizeHtml } from '../utils/sanitize';
@@ -45,45 +41,30 @@ const TrashPage = (): React.JSX.Element => {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
+  const listVersion = useRef(0);
+  const loadPending = useRef(true);
+
+  // Only the latest load may write the list, so an older response cannot bring back a
+  // note that was restored or deleted while it was out
   const loadTrash = useCallback(async (): Promise<void> => {
+    const version = ++listVersion.current;
+    loadPending.current = true;
     try {
       const trashed = await getTrashNotesApi();
+      if (version !== listVersion.current) return;
       setNotes(trashed);
       setError(null);
     } catch (err: unknown) {
+      if (version !== listVersion.current) return;
       setError(err instanceof ApiError ? err.message : 'Failed to load trashed notes.');
-    } finally {
-      setLoading(false);
     }
+    loadPending.current = false;
+    setLoading(false);
   }, []);
 
   useEffect(() => {
-    let active = true;
-
-    const loadInitialTrash = async (): Promise<void> => {
-      try {
-        const trashed = await getTrashNotesApi();
-        if (active) {
-          setNotes(trashed);
-          setError(null);
-        }
-      } catch (err: unknown) {
-        if (active) {
-          setError(err instanceof ApiError ? err.message : 'Failed to load trashed notes.');
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    };
-
-    void loadInitialTrash();
-
-    return () => {
-      active = false;
-    };
-  }, []);
+    void loadTrash();
+  }, [loadTrash]);
 
   const handleRetry = (): void => {
     setLoading(true);
@@ -97,6 +78,7 @@ const TrashPage = (): React.JSX.Element => {
     setError(null);
     try {
       await restoreNoteApi(note);
+      if (loadPending.current) void loadTrash();
       setNotes((prev) => prev.filter((item) => item.id !== note.id));
       setStatusMessage(`Restored "${note.title}" back to your dashboard.`);
     } catch (err: unknown) {
@@ -116,6 +98,7 @@ const TrashPage = (): React.JSX.Element => {
     setError(null);
     try {
       await permanentDeleteNoteApi(note);
+      if (loadPending.current) void loadTrash();
       setNotes((prev) => prev.filter((item) => item.id !== note.id));
       setConfirmDeleteId(null);
       setStatusMessage(`Permanently deleted "${note.title}".`);
