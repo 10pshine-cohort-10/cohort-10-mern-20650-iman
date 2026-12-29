@@ -33,7 +33,7 @@ const ProfilePage = (): React.JSX.Element => {
           getTrashNotesApi(),
         ]);
         if (active) {
-          setProfile(me);
+          setProfile(me.user);
           setStats({
             activeCount: activeNotes.length,
             trashCount: trashedNotes.length,
