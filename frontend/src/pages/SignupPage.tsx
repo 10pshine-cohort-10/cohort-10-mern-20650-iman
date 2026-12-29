@@ -160,10 +160,13 @@ const SignupPage = (): React.JSX.Element => {
             value={name}
             onChange={(e) => {
               setName(e.target.value);
+              setAlert(null);
               if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }));
             }}
             placeholder="Alex Morgan"
+            required
             aria-invalid={Boolean(fieldErrors.name)}
+            aria-describedby={fieldErrors.name ? 'signup-name-error' : undefined}
             className={[
               'h-[43px] w-full rounded-[8px] border bg-[#fffcf7] px-3 text-[13px] leading-[18px] text-[#2c241b] placeholder-[#8c7d6b] transition focus:outline-none dark:bg-[#191816] dark:text-[#f0e8db] dark:placeholder-[#aa9f8e]',
               fieldErrors.name
@@ -172,7 +175,9 @@ const SignupPage = (): React.JSX.Element => {
             ].join(' ')}
           />
           {fieldErrors.name && (
-            <p className="text-[12px] font-medium leading-[17px] text-[#8f382f] dark:text-[#f1aca3]">
+            <p
+              id="signup-name-error"
+              className="text-[12px] font-medium leading-[17px] text-[#8f382f] dark:text-[#f1aca3]">
               {fieldErrors.name}
             </p>
           )}
@@ -192,10 +197,13 @@ const SignupPage = (): React.JSX.Element => {
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);
+              setAlert(null);
               if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
             }}
             placeholder="you@example.com"
+            required
             aria-invalid={Boolean(fieldErrors.email)}
+            aria-describedby={fieldErrors.email ? 'signup-email-error' : undefined}
             className={[
               'h-[43px] w-full rounded-[8px] border bg-[#fffcf7] px-3 text-[13px] leading-[18px] text-[#2c241b] placeholder-[#8c7d6b] transition focus:outline-none dark:bg-[#191816] dark:text-[#f0e8db] dark:placeholder-[#aa9f8e]',
               fieldErrors.email
@@ -204,7 +212,9 @@ const SignupPage = (): React.JSX.Element => {
             ].join(' ')}
           />
           {fieldErrors.email && (
-            <p className="text-[12px] font-medium leading-[17px] text-[#8f382f] dark:text-[#f1aca3]">
+            <p
+              id="signup-email-error"
+              className="text-[12px] font-medium leading-[17px] text-[#8f382f] dark:text-[#f1aca3]">
               {fieldErrors.email}
             </p>
           )}
@@ -232,11 +242,14 @@ const SignupPage = (): React.JSX.Element => {
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
+                setAlert(null);
                 if (fieldErrors.password)
                   setFieldErrors((prev) => ({ ...prev, password: undefined }));
               }}
               placeholder="Create a password"
+              required
               aria-invalid={Boolean(fieldErrors.password)}
+              aria-describedby={fieldErrors.password ? 'signup-password-error' : undefined}
               className="flex-1 bg-transparent text-[13px] leading-[18px] text-[#2c241b] placeholder-[#8c7d6b] focus:outline-none dark:text-[#f0e8db] dark:placeholder-[#aa9f8e]"
             />
             <button
@@ -255,7 +268,9 @@ const SignupPage = (): React.JSX.Element => {
             </button>
           </div>
           {fieldErrors.password ? (
-            <p className="text-[12px] font-medium leading-[17px] text-[#8f382f] dark:text-[#f1aca3]">
+            <p
+              id="signup-password-error"
+              className="text-[12px] font-medium leading-[17px] text-[#8f382f] dark:text-[#f1aca3]">
               {fieldErrors.password}
             </p>
           ) : (

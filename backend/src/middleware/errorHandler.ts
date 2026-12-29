@@ -117,7 +117,7 @@ const resolveError = (err: Error): ErrorResponse => {
 
 export const errorHandler: ErrorRequestHandler = (err: Error, req, res, _next) => {
   const { statusCode, code, message, details } = resolveError(err);
-  const context = { method: req.method, url: req.originalUrl, requestId: req.id };
+  const context = { method: req.method, url: req.originalUrl.split("?")[0], requestId: req.id };
 
   // Only name/message/stack are logged: the raw error can carry the request body
   if (statusCode >= 500) {

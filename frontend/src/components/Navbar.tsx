@@ -10,6 +10,7 @@ import profileNavIcon from '../assets/figma/profile-nav.svg';
 import trashNavIcon from '../assets/figma/trash-nav.svg';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
+import { ApiError } from '../types/api';
 import ThemeToggle from './ThemeToggle';
 
 interface NavItem {
@@ -37,8 +38,12 @@ const Navbar = (): React.JSX.Element => {
     try {
       await logout();
       navigate('/login', { replace: true });
-    } catch {
-      window.alert('Could not sign out. Check your connection and try again.');
+    } catch (err: unknown) {
+      window.alert(
+        err instanceof ApiError && err.code === 'SESSION_CHANGED'
+          ? 'Another tab signed in again, and that session is now shown. Sign out again to end it.'
+          : 'Could not sign out. Check your connection and try again.',
+      );
     }
   };
 
