@@ -19,22 +19,18 @@ const withAuthCookieLock = async <T>(task: () => Promise<T>): Promise<T> => {
 };
 
 export const signupApi = (payload: SignupPayload): Promise<AuthSession> =>
-  withAuthCookieLock(async () => {
-    const response = await client.post<ApiSuccessResponse<AuthUserData>>(
-      '/api/auth/signup',
-      payload,
-    );
-    return toSession(response.data.data);
-  });
+  withAuthCookieLock(() =>
+    client
+      .post<ApiSuccessResponse<AuthUserData>>('/api/auth/signup', payload)
+      .then((response) => toSession(response.data.data)),
+  );
 
 export const loginApi = (payload: LoginPayload): Promise<AuthSession> =>
-  withAuthCookieLock(async () => {
-    const response = await client.post<ApiSuccessResponse<AuthUserData>>(
-      '/api/auth/login',
-      payload,
-    );
-    return toSession(response.data.data);
-  });
+  withAuthCookieLock(() =>
+    client
+      .post<ApiSuccessResponse<AuthUserData>>('/api/auth/login', payload)
+      .then((response) => toSession(response.data.data)),
+  );
 
 // The server refuses if the cookie now belongs to another account or another sign-in;
 // "none" stands for a sign-in from before session IDs existed
@@ -42,13 +38,15 @@ export const logoutApi = (
   shownUserId: string | null,
   shownSessionId: string | null,
 ): Promise<void> =>
-  withAuthCookieLock(async () => {
-    await client.post('/api/auth/logout', null, {
-      headers: shownUserId
-        ? { 'X-Session-User': shownUserId, 'X-Session-Id': shownSessionId ?? 'none' }
-        : {},
-    });
-  });
+  withAuthCookieLock(() =>
+    client
+      .post('/api/auth/logout', null, {
+        headers: shownUserId
+          ? { 'X-Session-User': shownUserId, 'X-Session-Id': shownSessionId ?? 'none' }
+          : {},
+      })
+      .then(() => undefined),
+  );
 
 export const getMeApi = (): Promise<AuthSession> =>
   client

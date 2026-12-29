@@ -57,7 +57,14 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
     const isLatest = (): boolean =>
       version === sessionVersion.current && lookup === lookupSeq.current;
     try {
-      const session = await getMeApi();
+      let session: AuthSession;
+      try {
+        session = await getMeApi();
+      } catch (error: unknown) {
+        if (!(error instanceof ApiError && error.status === 401) || !isLatest()) throw error;
+        // A sign-in in another tab may have replaced the cookie after this request left
+        session = await getMeApi();
+      }
       if (!isLatest()) return 'stale';
       setUser(session);
       return 'adopted';
@@ -73,9 +80,7 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
     }
   }, [setUser]);
 
-  const refreshUser = useCallback(async (): Promise<void> => {
-    await recheck();
-  }, [recheck]);
+  const refreshUser = useCallback((): Promise<void> => recheck().then(() => undefined), [recheck]);
 
   useEffect(() => {
     let active = true;

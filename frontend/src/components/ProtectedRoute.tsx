@@ -7,13 +7,9 @@ const ProtectedRoute = (): React.JSX.Element => {
   const location = useLocation();
   const [retrying, setRetrying] = useState(false);
 
-  const retry = async (): Promise<void> => {
+  const retry = (): Promise<void> => {
     setRetrying(true);
-    try {
-      await refreshUser();
-    } finally {
-      setRetrying(false);
-    }
+    return refreshUser().finally(() => setRetrying(false));
   };
 
   if (loading) {
