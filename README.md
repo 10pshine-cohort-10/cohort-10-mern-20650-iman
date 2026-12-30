@@ -45,7 +45,7 @@ HTTP Request
   - Stack traces exposed exclusively in explicit development mode (CWE-209).
   - Docker MongoDB published only on loopback `127.0.0.1:27017` (CWE-668).
 - **Graceful Lifecycle Management**:
-  - Server boot uses non-blocking connection retry with exponential backoff (capped at 8s).
+  - Server boot uses non-blocking connection retry with exponential backoff (capped at 30s).
   - Unified process shutdown handles `SIGINT`, `SIGTERM`, and unhandled rejections with a 10-second safety deadline while retaining error exit codes.
 
 ---
@@ -159,7 +159,7 @@ State-changing requests (`POST`, `PUT`, `DELETE`) on auth and notes routes are r
 ## ⚙️ Getting Started Locally
 
 ### Prerequisites
-- Node.js 20+ installed
+- Node.js 24+ installed
 - Docker Desktop running (for local MongoDB)
 
 ### 1. Start MongoDB Container
@@ -186,9 +186,14 @@ docker compose ps
 docker compose down -v
 docker compose up -d
 ```
-Start the backend again afterwards. It builds the database indexes, including the notes search index, only at startup.
+The backend builds the database indexes, including the notes search index, only at startup, so start it in step 3 after this.
 
-To keep the data, set up the app user yourself. With the container running, open a root shell:
+To keep the data, stop the backend, then start MongoDB with automatic purging switched off and no published port, so notes already in trash are not deleted and nothing else can connect while you check the volume:
+```powershell
+docker compose down
+docker compose run -d --rm --name notes-mongodb mongodb mongod --setParameter ttlMonitorEnabled=false
+```
+Then set up the app user yourself. Open a root shell:
 ```powershell
 docker exec -it notes-mongodb mongosh -u <root_username> -p
 ```
@@ -203,20 +208,31 @@ If that prints `null`, create the user:
 ```js
 db.createUser({ user: "<app_username>", pwd: passwordPrompt(), roles: [{ role: "readWrite", db: "notes_db" }] })
 ```
-Otherwise, set its password to match `.env`:
+Otherwise, reset both its password and its roles, so it ends up with only `readWrite` on `notes_db`, then check that `roles` lists nothing else:
 ```js
-db.changeUserPassword("<app_username>", passwordPrompt())
+db.updateUser("<app_username>", { pwd: passwordPrompt(), roles: [{ role: "readWrite", db: "notes_db" }] })
+db.getUser("<app_username>").roles
 ```
 If the root password was ever a placeholder such as `change_me`, change it too:
 ```js
 use admin
 db.changeUserPassword("<root_username>", passwordPrompt())
 ```
+Then list the notes indexes. Drop any `deletedAt` index whose `expireAfterSeconds` is not `2592000` (30 days) or that has a `partialFilterExpression`, and any text index with extra key fields or a `partialFilterExpression`; the backend creates the right ones at startup:
+```js
+use notes_db
+db.notes.getIndexes()
+db.notes.dropIndex("<index_name>")
+```
 When prompted, enter the passwords from `.env`. Then type `exit` and check that the backend's credentials work. The container can report healthy even when they don't, and restarting it does not create users:
 ```powershell
 docker exec -it notes-mongodb mongosh mongodb://localhost:27017/notes_db -u <app_username> -p --authenticationDatabase notes_db --eval "db.notes.countDocuments()"
 ```
-It should print a number. An authentication error means the user or password does not match `.env`.
+It should print a number. An authentication error means the user or password does not match `.env`. Finally, switch back to the normal container, which purges trash again. The backend rebuilds any index you dropped when you start it in step 3:
+```powershell
+docker stop notes-mongodb
+docker compose up -d
+```
 
 ### 2. Configure Backend Environment
 Navigate to `backend/` and configure `.env`:
@@ -228,6 +244,7 @@ Default `.env` configuration:
 ```env
 NODE_ENV=development
 PORT=5000
+# HOST=127.0.0.1 (default; set 0.0.0.0 only behind an HTTPS proxy)
 CLIENT_URL=http://localhost:5173
 MONGODB_URI=mongodb://notes_app:<your_mongo_app_password>@localhost:27017/notes_db
 JWT_SECRET=<your_own_random_secret>
@@ -242,6 +259,16 @@ npm install
 npm run dev
 ```
 The server will start at `http://localhost:5000` with live reload.
+
+### 4. Configure & Start Frontend Development Server
+In a second terminal, navigate to `frontend/`, copy the environment template so `VITE_API_URL` is configured for `frontend/src/api/client.ts`, and start Vite:
+```powershell
+cd frontend
+cp .env.example .env
+npm install
+npm run dev
+```
+The frontend will start at `http://localhost:5173`.
 
 ---
 

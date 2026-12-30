@@ -5,6 +5,8 @@ dotenv.config();
 export interface EnvConfig {
   nodeEnv: "development" | "production" | "test";
   port: number;
+  host: string;
+  trustProxy: false | number | string | string[];
   clientUrl: string;
   mongodbUri: string;
   jwtSecret: string;
@@ -76,11 +78,32 @@ const resolveMongoUri = (): string => {
   return uri;
 };
 
+const parseTrustProxy = (raw = ""): EnvConfig["trustProxy"] => {
+  const value = raw.trim();
+  if (!value || value.toLowerCase() === "false") return false;
+  if (value.toLowerCase() === "true") {
+    throw new Error(
+      'TRUST_PROXY cannot be "true" (unrestricted). Specify a hop count or trusted proxy address/CIDR.',
+    );
+  }
+  if (/^\d+$/.test(value)) {
+    return Number(value);
+  }
+  const entries = value
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  return entries.length === 1 ? entries[0] : entries;
+};
+
 const parsedJwtExpiresIn = parseJwtExpiresIn(process.env.JWT_EXPIRES_IN || undefined);
 
 export const env: EnvConfig = {
   nodeEnv,
   port: parsePort(process.env.PORT),
+  // Loopback unless HOST is set, e.g. HOST=0.0.0.0 behind an HTTPS proxy
+  host: process.env.HOST?.trim() || "127.0.0.1",
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
   clientUrl: process.env.CLIENT_URL || "http://localhost:5173",
   mongodbUri: resolveMongoUri(),
   jwtSecret: resolveJwtSecret(),

@@ -14,6 +14,9 @@ import noteRoutes from "./routes/noteRoutes.js";
 
 const app: Application = express();
 
+// Trust only explicitly configured proxy addresses or hop count (defaults to false)
+app.set("trust proxy", env.trustProxy);
+
 // First, so preflight requests and rejected bodies still get a request id and a log line
 app.use(requestLogger);
 
