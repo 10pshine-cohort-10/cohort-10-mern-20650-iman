@@ -10,6 +10,8 @@
   "scripts": {
     "docker:up": "docker compose up -d",
     "docker:down": "docker compose down",
+    "sonar:up": "docker compose --profile sonar up -d sonarqube",
+    "sonar": "npx sonar-scanner",
     "format": "prettier --write \"**/*.{ts,tsx,js,json,md}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,json,md}\""
   },
