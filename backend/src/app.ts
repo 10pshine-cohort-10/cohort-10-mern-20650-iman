@@ -10,6 +10,7 @@ import { errorHandler } from "./middleware/errorHandler.js";
 import { protect } from "./middleware/auth.js";
 import { authController } from "./controllers/authController.js";
 import authRoutes from "./routes/authRoutes.js";
+import noteRoutes from "./routes/noteRoutes.js";
 
 const app: Application = express();
 
@@ -35,6 +36,7 @@ app.get("/api/health", (_req, res) => {
 });
 
 app.use("/api/auth", authRoutes);
+app.use("/api/notes", noteRoutes);
 app.get("/api/users/me", protect, authController.getMe);
 
 app.use(notFound);
