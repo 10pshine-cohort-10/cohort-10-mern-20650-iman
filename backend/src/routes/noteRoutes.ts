@@ -7,7 +7,7 @@ import {
   createNoteSchema,
   updateNoteSchema,
   noteFilterSchema,
-  softDeleteSchema,
+  noteVersionSchema,
   trashEntrySchema,
 } from "../validations/noteValidation.js";
 
@@ -30,7 +30,12 @@ router.delete("/:id/permanent", validateQuery(trashEntrySchema), noteController.
 router.get("/", validateQuery(noteFilterSchema), noteController.list);
 router.post("/", validateBody(createNoteSchema), noteController.create);
 router.get("/:id", noteController.getById);
-router.put("/:id", validateBody(updateNoteSchema), noteController.update);
-router.delete("/:id", validateQuery(softDeleteSchema), noteController.softDelete);
+router.put(
+  "/:id",
+  validateQuery(noteVersionSchema),
+  validateBody(updateNoteSchema),
+  noteController.update,
+);
+router.delete("/:id", validateQuery(noteVersionSchema), noteController.softDelete);
 
 export default router;
