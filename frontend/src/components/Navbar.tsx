@@ -40,6 +40,13 @@ const Navbar = (): React.JSX.Element => {
   useEffect(() => {
     if (!menuOpen) return;
     const menuButton = menuButtonRef.current;
+    // The drawer is hidden from the sm breakpoint up, so close it there instead of
+    // trapping focus in something the user cannot see
+    const desktop = window.matchMedia('(min-width: 40rem)');
+    const closeOnDesktop = (): void => {
+      if (desktop.matches) setMenuOpen(false);
+    };
+    desktop.addEventListener('change', closeOnDesktop);
     const focusable = (): HTMLElement[] =>
       Array.from(
         drawerRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? [],
@@ -69,6 +76,7 @@ const Navbar = (): React.JSX.Element => {
 
     document.addEventListener('keydown', onKeyDown);
     return () => {
+      desktop.removeEventListener('change', closeOnDesktop);
       document.removeEventListener('keydown', onKeyDown);
       menuButton?.focus();
     };
