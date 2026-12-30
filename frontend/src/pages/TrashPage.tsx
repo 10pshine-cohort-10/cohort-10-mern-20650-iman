@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   getTrashNotesApi,
@@ -50,49 +50,34 @@ const TrashPage = (): React.JSX.Element => {
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
+  const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
+  const listVersion = useRef(0);
+  const loadPending = useRef(true);
+
+  // Only the latest load may write the list, so an older response cannot bring back a
+  // note that was restored or deleted while it was out
   const loadTrash = useCallback(async (): Promise<void> => {
+    const version = ++listVersion.current;
+    loadPending.current = true;
     try {
       const trashed = await getTrashNotesApi();
+      if (version !== listVersion.current) return;
       setNotes(trashed);
       setError(null);
     } catch (err: unknown) {
+      if (version !== listVersion.current) return;
       setError(err instanceof ApiError ? err.message : 'Failed to load trashed notes.');
-    } finally {
-      setLoading(false);
     }
+    loadPending.current = false;
+    setLoading(false);
   }, []);
 
   useEffect(() => {
-    let active = true;
-
-    const loadInitialTrash = async (): Promise<void> => {
-      try {
-        const trashed = await getTrashNotesApi();
-        if (active) {
-          setNotes(trashed);
-          setError(null);
-        }
-      } catch (err: unknown) {
-        if (active) {
-          setError(err instanceof ApiError ? err.message : 'Failed to load trashed notes.');
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-        }
-      }
-    };
-
-    void loadInitialTrash();
-
-    return () => {
-      active = false;
-    };
-  }, []);
+    void loadTrash();
+  }, [loadTrash]);
 
   const handleRetry = (): void => {
     setLoading(true);
@@ -101,31 +86,43 @@ const TrashPage = (): React.JSX.Element => {
   };
 
   const handleRestore = async (note: Note): Promise<void> => {
-    setBusyId(note.id);
+    if (pendingIds.has(note.id)) return;
+    setPendingIds((prev) => new Set(prev).add(note.id));
     setError(null);
     try {
-      await restoreNoteApi(note.id);
+      await restoreNoteApi(note);
+      if (loadPending.current) void loadTrash();
       setNotes((prev) => prev.filter((item) => item.id !== note.id));
       setStatusMessage(`Restored "${note.title}" back to your dashboard.`);
     } catch (err: unknown) {
       setError(err instanceof ApiError ? err.message : 'Could not restore note.');
     } finally {
-      setBusyId(null);
+      setPendingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(note.id);
+        return next;
+      });
     }
   };
 
   const handlePermanentDelete = async (note: Note): Promise<void> => {
-    setBusyId(note.id);
+    if (pendingIds.has(note.id)) return;
+    setPendingIds((prev) => new Set(prev).add(note.id));
     setError(null);
     try {
       await permanentDeleteNoteApi(note);
+      if (loadPending.current) void loadTrash();
       setNotes((prev) => prev.filter((item) => item.id !== note.id));
-      setConfirmDeleteId(null);
+      setConfirmDeleteId((current) => (current === note.id ? null : current));
       setStatusMessage(`Permanently deleted "${note.title}".`);
     } catch (err: unknown) {
       setError(err instanceof ApiError ? err.message : 'Could not permanently delete note.');
     } finally {
-      setBusyId(null);
+      setPendingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(note.id);
+        return next;
+      });
     }
   };
 
@@ -239,7 +236,7 @@ const TrashPage = (): React.JSX.Element => {
         <div className="space-y-4">
           {notes.map((note) => {
             const safeHtml = sanitizeHtml(note.content || '');
-            const isBusy = busyId === note.id;
+            const isBusy = pendingIds.has(note.id);
             const isConfirming = confirmDeleteId === note.id;
 
             return (

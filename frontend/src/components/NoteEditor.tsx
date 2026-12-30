@@ -44,6 +44,8 @@ interface NoteEditorProps {
   initialContent?: string;
   submitLabel?: string;
   submitting?: boolean;
+  // Read-only without saving, e.g. while a save conflict waits for the user's choice
+  locked?: boolean;
   error?: string | null;
   onSubmit: (title: string, content: string) => Promise<void> | void;
   onCancel: () => void;
@@ -54,10 +56,12 @@ const NoteEditor = ({
   initialContent = '',
   submitLabel = 'Save Note',
   submitting = false,
+  locked = false,
   error = null,
   onSubmit,
   onCancel,
 }: NoteEditorProps): React.JSX.Element => {
+  const readOnly = submitting || locked;
   const [title, setTitle] = useState(initialTitle);
   const [titleError, setTitleError] = useState<string | null>(null);
   const [confirmEmptyTitle, setConfirmEmptyTitle] = useState(false);
@@ -71,6 +75,7 @@ const NoteEditor = ({
 
   const editor = useEditor({
     extensions: [StarterKit],
+    shouldRerenderOnTransaction: true,
     content: sanitizeHtml(initialContent),
     editorProps: {
       attributes: {
@@ -86,6 +91,12 @@ const NoteEditor = ({
       recognitionRef.current?.stop();
     };
   }, []);
+
+  // Lock the content while saving; a failed save unlocks it for another try
+  useEffect(() => {
+    editor?.setEditable(!readOnly);
+    if (readOnly) recognitionRef.current?.stop();
+  }, [editor, readOnly]);
 
   const getCleanHtml = (): string => {
     const rawHtml = editor ? editor.getHTML() : initialContent;
@@ -133,7 +144,7 @@ const NoteEditor = ({
   };
 
   const handleInsertSummary = (): void => {
-    if (!summaryResult || summaryResult.wordCount === 0 || !editor) return;
+    if (!summaryResult || summaryResult.wordCount === 0 || !editor?.isEditable) return;
     editor
       .chain()
       .focus()
@@ -170,7 +181,7 @@ const NoteEditor = ({
           transcript += `${result[0].transcript.trim()} `;
         }
       }
-      if (transcript.trim() && editor) {
+      if (transcript.trim() && editor?.isEditable) {
         editor.chain().focus().insertContent(`${transcript.trim()} `).run();
       }
     };
@@ -227,6 +238,7 @@ const NoteEditor = ({
           type="text"
           value={title}
           maxLength={200}
+          disabled={readOnly}
           onChange={(e) => {
             setTitle(e.target.value);
             if (titleError) setTitleError(null);
@@ -235,7 +247,7 @@ const NoteEditor = ({
           placeholder="Untitled note..."
           aria-invalid={Boolean(titleError)}
           className={[
-            'h-[46px] w-full rounded-[8px] border bg-[#fffcf7] px-3.5 text-[16px] font-semibold text-[#2c241b] placeholder-[#8c7d6b] transition focus:outline-none dark:bg-[#191816] dark:text-[#f0e8db] dark:placeholder-[#aa9f8e]',
+            'h-[46px] w-full rounded-[8px] border bg-[#fffcf7] px-3.5 text-[16px] font-semibold text-[#2c241b] placeholder-[#8c7d6b] transition focus:outline-none disabled:opacity-60 dark:bg-[#191816] dark:text-[#f0e8db] dark:placeholder-[#aa9f8e]',
             titleError
               ? 'border-[#b16960] focus:border-[#b16960]'
               : 'border-[#d9ccbb] focus:border-[#805626] dark:border-[#79705f] dark:focus:border-[#d6b886]',
@@ -258,7 +270,7 @@ const NoteEditor = ({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                disabled={submitting}
+                disabled={readOnly}
                 onClick={() => void handleContinueWithoutTitle()}
                 className="cursor-pointer rounded-[6px] bg-[#d9b680] px-3 py-1.5 text-[12px] font-semibold text-[#2b2015] transition hover:bg-[#cca66c] disabled:opacity-60 dark:bg-[#d6b886] dark:text-[#241b11]"
               >
@@ -287,9 +299,10 @@ const NoteEditor = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
+              disabled={readOnly}
               onClick={handleToggleVoice}
               className={[
-                'cursor-pointer rounded-[6px] border px-2.5 py-1 text-[12px] font-semibold transition',
+                'cursor-pointer rounded-[6px] border px-2.5 py-1 text-[12px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-60',
                 listening
                   ? 'border-[#b16960] bg-[#fcedea] text-[#8f382f] dark:bg-[#352321] dark:text-[#f1aca3]'
                   : 'border-[#d9ccbb] bg-[#fffcf7] text-[#5e5144] hover:bg-[#f1ebe1] dark:border-[#413a30] dark:bg-[#191816] dark:text-[#c3b9a8] dark:hover:bg-[#2a2620]',
@@ -312,7 +325,7 @@ const NoteEditor = ({
         )}
 
         <div className="overflow-hidden rounded-[10px] border border-[#d9ccbb] bg-[#fffcf7] transition focus-within:border-[#805626] dark:border-[#79705f] dark:bg-[#191816] dark:focus-within:border-[#d6b886]">
-          <EditorToolbar editor={editor} />
+          <EditorToolbar editor={editor} disabled={readOnly} />
           <EditorContent editor={editor} />
         </div>
 
@@ -327,8 +340,9 @@ const NoteEditor = ({
                 {summaryResult.wordCount > 0 && (
                   <button
                     type="button"
+                    disabled={readOnly}
                     onClick={handleInsertSummary}
-                    className="cursor-pointer text-[12px] font-semibold text-[#805626] hover:underline dark:text-[#d6b886]"
+                    className="cursor-pointer text-[12px] font-semibold text-[#805626] hover:underline disabled:cursor-not-allowed disabled:opacity-60 dark:text-[#d6b886]"
                   >
                     Insert into note
                   </button>
@@ -360,7 +374,7 @@ const NoteEditor = ({
         </button>
         <button
           type="submit"
-          disabled={submitting}
+          disabled={readOnly}
           className="inline-flex cursor-pointer items-center gap-2 rounded-[8px] bg-[#d9b680] px-5 py-2.5 text-[13px] font-semibold text-[#2b2015] transition hover:bg-[#cca66c] disabled:cursor-not-allowed disabled:opacity-70 dark:bg-[#d6b886] dark:text-[#241b11] dark:hover:bg-[#c8a875]"
         >
           {submitting && (
