@@ -9,6 +9,7 @@ export interface EnvConfig {
   mongodbUri: string;
   jwtSecret: string;
   jwtExpiresIn: string;
+  jwtExpiresInMs: number;
   logLevel: string;
 }
 
@@ -44,12 +45,27 @@ const parsePort = (raw = "5000"): number => {
   return port;
 };
 
-const parseJwtExpiresIn = (raw = "7d"): string => {
+const DURATION_UNIT_MS: Record<string, number> = {
+  s: 1000,
+  m: 60 * 1000,
+  h: 60 * 60 * 1000,
+  d: 24 * 60 * 60 * 1000,
+  w: 7 * 24 * 60 * 60 * 1000,
+  y: 365.25 * 24 * 60 * 60 * 1000,
+};
+
+const parseJwtExpiresIn = (raw = "7d"): { value: string; ms: number } => {
   const value = raw.trim();
-  if (value.length > 100 || !/^[1-9]\d*[smhdwy]$/.test(value)) {
+  const match = /^([1-9]\d*)([smhdwy])$/.exec(value);
+  if (value.length > 100 || !match) {
     throw new Error(`JWT_EXPIRES_IN must be a duration like 15m, 12h or 7d, got "${raw}".`);
   }
-  return value;
+  const ms = Number(match[1]) * DURATION_UNIT_MS[match[2]];
+  // The auth cookie expires at now + ms, which must be a date JavaScript can represent
+  if (Number.isNaN(new Date(Date.now() + ms).getTime())) {
+    throw new Error(`JWT_EXPIRES_IN duration "${raw}" is too long for a cookie expiry date.`);
+  }
+  return { value, ms };
 };
 
 const resolveMongoUri = (): string => {
@@ -60,12 +76,15 @@ const resolveMongoUri = (): string => {
   return uri;
 };
 
+const parsedJwtExpiresIn = parseJwtExpiresIn(process.env.JWT_EXPIRES_IN || undefined);
+
 export const env: EnvConfig = {
   nodeEnv,
   port: parsePort(process.env.PORT),
   clientUrl: process.env.CLIENT_URL || "http://localhost:5173",
   mongodbUri: resolveMongoUri(),
   jwtSecret: resolveJwtSecret(),
-  jwtExpiresIn: parseJwtExpiresIn(process.env.JWT_EXPIRES_IN || undefined),
+  jwtExpiresIn: parsedJwtExpiresIn.value,
+  jwtExpiresInMs: parsedJwtExpiresIn.ms,
   logLevel: process.env.LOG_LEVEL || "info",
 };
