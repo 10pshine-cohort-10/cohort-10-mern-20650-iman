@@ -6,7 +6,8 @@ import type {
   CreateNoteDTO,
   UpdateNoteDTO,
   NoteFilterQuery,
-  PermanentDeleteQuery,
+  SoftDeleteQuery,
+  TrashEntryQuery,
 } from "../types/note.js";
 
 const userIdOf = (req: Request): string => {
@@ -48,7 +49,8 @@ export class NoteController {
   });
 
   public softDelete = asyncHandler(async (req: Request, res: Response) => {
-    await this.service.softDeleteNote(noteIdOf(req), userIdOf(req));
+    const { updatedAt } = res.locals.query as SoftDeleteQuery;
+    await this.service.softDeleteNote(noteIdOf(req), userIdOf(req), updatedAt);
     res.json({ success: true, message: "Note moved to trash successfully" });
   });
 
@@ -58,12 +60,13 @@ export class NoteController {
   });
 
   public restore = asyncHandler(async (req: Request, res: Response) => {
-    const note = await this.service.restoreNote(noteIdOf(req), userIdOf(req));
+    const { deletedAt } = res.locals.query as TrashEntryQuery;
+    const note = await this.service.restoreNote(noteIdOf(req), userIdOf(req), deletedAt);
     res.json({ success: true, message: "Note restored successfully", data: { note } });
   });
 
   public permanentDelete = asyncHandler(async (req: Request, res: Response) => {
-    const { deletedAt } = res.locals.query as PermanentDeleteQuery;
+    const { deletedAt } = res.locals.query as TrashEntryQuery;
     await this.service.permanentlyDeleteNote(noteIdOf(req), userIdOf(req), deletedAt);
     res.json({ success: true, message: "Note permanently deleted" });
   });

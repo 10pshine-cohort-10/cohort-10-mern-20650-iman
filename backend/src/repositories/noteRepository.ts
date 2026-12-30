@@ -4,6 +4,10 @@ import type { CreateNoteDTO, NoteFilterQuery } from "../types/note.js";
 
 const toObjectId = (id: string) => new mongoose.Types.ObjectId(id);
 
+// Trash and restore set updatedAt themselves, always later than before, so a delayed request
+// carrying an older updatedAt can never match the note again
+const nextUpdatedAt = { $max: ["$$NOW", { $add: ["$updatedAt", 1] }] };
+
 const ownedBy = (id: string, userId: string) => ({
   _id: toObjectId(id),
   user: toObjectId(userId),
@@ -49,23 +53,34 @@ export class NoteRepository {
 
   // deletedAt identifies one trash of a note, so each trash gets a later value than the last,
   // even if the clock repeats or goes back. A delayed permanent delete then cannot match it.
-  public softDelete(id: string, userId: string): Promise<INote | null> {
+  // Matching updatedAt keeps a note that was edited or restored since the request
+  public softDelete(id: string, userId: string, updatedAt: Date): Promise<INote | null> {
     const afterLast = { $add: [{ $ifNull: ["$lastDeletedAt", new Date(0)] }, 1] };
     return Note.findOneAndUpdate(
-      { ...ownedBy(id, userId), deletedAt: null },
+      { ...ownedBy(id, userId), deletedAt: null, updatedAt },
       [
-        { $set: { deletedAt: { $max: ["$$NOW", afterLast] } } },
+        { $set: { deletedAt: { $max: ["$$NOW", afterLast] }, updatedAt: nextUpdatedAt } },
         { $set: { lastDeletedAt: "$deletedAt" } },
       ],
-      { returnDocument: "after", updatePipeline: true },
+      { returnDocument: "after", updatePipeline: true, timestamps: false },
     ).exec();
   }
 
-  public restore(id: string, userId: string): Promise<INote | null> {
+  // Matching deletedAt keeps a note that was restored and trashed again since the request
+  public restore(id: string, userId: string, deletedAt: Date): Promise<INote | null> {
     return Note.findOneAndUpdate(
-      { ...ownedBy(id, userId), deletedAt: { $ne: null } },
-      { $set: { deletedAt: null } },
-      { returnDocument: "after" },
+      { ...ownedBy(id, userId), deletedAt },
+      // Remember this trash time, also for notes trashed before lastDeletedAt existed
+      [
+        {
+          $set: {
+            deletedAt: null,
+            lastDeletedAt: { $max: ["$lastDeletedAt", "$deletedAt"] },
+            updatedAt: nextUpdatedAt,
+          },
+        },
+      ],
+      { returnDocument: "after", updatePipeline: true, timestamps: false },
     ).exec();
   }
 
