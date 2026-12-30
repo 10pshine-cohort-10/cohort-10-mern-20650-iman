@@ -114,6 +114,30 @@ const NoteEditor = ({
     }
   };
 
+  // Stops dictation and waits for its last result, so a save includes everything said.
+  // Falls back after a short wait in case the browser never reports the end.
+  const finishDictation = (): Promise<void> => {
+    const recognition = recognitionRef.current;
+    if (!recognition || !listening) return Promise.resolve();
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, 2000);
+      const done = (): void => {
+        clearTimeout(timer);
+        resolve();
+      };
+      const { onend, onerror } = recognition;
+      recognition.onend = () => {
+        onend?.();
+        done();
+      };
+      recognition.onerror = () => {
+        onerror?.();
+        done();
+      };
+      recognition.stop();
+    });
+  };
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
     const trimmedTitle = title.trim();
@@ -129,10 +153,12 @@ const NoteEditor = ({
       return;
     }
 
+    await finishDictation();
     await performSubmit(trimmedTitle, getCleanHtml());
   };
 
   const handleContinueWithoutTitle = async (): Promise<void> => {
+    await finishDictation();
     const cleanHtml = getCleanHtml();
     const autoTitle = deriveAutoTitle(cleanHtml, 5);
     setTitle(autoTitle);
@@ -145,10 +171,17 @@ const NoteEditor = ({
 
   const handleInsertSummary = (): void => {
     if (!summaryResult || summaryResult.wordCount === 0 || !editor?.isEditable) return;
+    // Built as nodes so the summary text is inserted as text, never parsed as HTML
     editor
       .chain()
       .focus()
-      .insertContent(`<p><strong>Summary:</strong> ${summaryResult.summary}</p>`)
+      .insertContent({
+        type: 'paragraph',
+        content: [
+          { type: 'text', marks: [{ type: 'bold' }], text: 'Summary:' },
+          { type: 'text', text: ` ${summaryResult.summary}` },
+        ],
+      })
       .run();
   };
 
@@ -182,16 +215,23 @@ const NoteEditor = ({
         }
       }
       if (transcript.trim() && editor?.isEditable) {
-        editor.chain().focus().insertContent(`${transcript.trim()} `).run();
+        editor
+          .chain()
+          .focus()
+          .insertContent({ type: 'text', text: `${transcript.trim()} ` })
+          .run();
       }
     };
 
+    // A recognizer that was replaced must not change the current one's state
     recognition.onerror = () => {
+      if (recognitionRef.current !== recognition) return;
       setListening(false);
       setVoiceNotice('Microphone access was blocked or interrupted.');
     };
 
     recognition.onend = () => {
+      if (recognitionRef.current !== recognition) return;
       setListening(false);
     };
 

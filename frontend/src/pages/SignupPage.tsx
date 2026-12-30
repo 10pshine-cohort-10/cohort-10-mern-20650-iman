@@ -1,11 +1,19 @@
 import { useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import alertIcon from '../assets/figma/alert-icon.svg';
 import btnSpinner from '../assets/figma/btn-spinner.svg';
 import eyeIcon from '../assets/figma/eye-icon.svg';
 import AuthLayout from '../components/AuthLayout';
 import { useAuth } from '../hooks/useAuth';
 import { ApiError } from '../types/api';
+
+interface LocationState {
+  from?: {
+    pathname?: string;
+    search?: string;
+    hash?: string;
+  };
+}
 
 interface SignupFieldErrors {
   name?: string;
@@ -43,6 +51,7 @@ const getSignupAlert = (err: unknown): AlertBanner => {
 const SignupPage = (): React.JSX.Element => {
   const { user, loading, signup } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -52,8 +61,14 @@ const SignupPage = (): React.JSX.Element => {
   const [alert, setAlert] = useState<AlertBanner | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // The page the user was sent away from, passed on by LoginPage's "Sign up" link
+  const from = (location.state as LocationState | null)?.from;
+  const redirectTo = from?.pathname
+    ? `${from.pathname}${from.search ?? ''}${from.hash ?? ''}`
+    : '/';
+
   if (!loading && user) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={redirectTo} replace />;
   }
 
   const validate = (): boolean => {
@@ -107,7 +122,7 @@ const SignupPage = (): React.JSX.Element => {
         email: email.trim().toLowerCase(),
         password,
       });
-      navigate('/', { replace: true });
+      navigate(redirectTo, { replace: true });
     } catch (err: unknown) {
       setAlert(getSignupAlert(err));
     } finally {
@@ -307,6 +322,7 @@ const SignupPage = (): React.JSX.Element => {
         <span>Already have an account?</span>
         <Link
           to="/login"
+          state={location.state}
           className="font-semibold text-[#805626] hover:underline dark:text-[#d6b886]"
         >
           Sign in

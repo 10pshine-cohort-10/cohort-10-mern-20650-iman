@@ -270,6 +270,7 @@ const LoginPage = (): React.JSX.Element => {
         <span>New to Notes?</span>
         <Link
           to="/signup"
+          state={location.state}
           className="font-semibold text-[#805626] hover:underline dark:text-[#d6b886]"
         >
           Sign up

@@ -1,17 +1,25 @@
 import { sanitizeHtml } from './sanitize';
 
+// Decoded in one pass, so a decoded entity is never decoded again (&amp;lt; stays &lt;)
+const ENTITIES: Record<string, string> = {
+  nbsp: ' ',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  '#39': "'",
+};
+
 export const extractPlainText = (html: string): string => {
   const clean = sanitizeHtml(html);
   return clean
     .replace(/<\/(p|div|h[1-6]|li|blockquote|pre)>/gi, '\n')
     .replace(/<br\s*\/?>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
+    .replace(
+      /&(nbsp|amp|lt|gt|quot|#39);/gi,
+      (_match, name: string) => ENTITIES[name.toLowerCase()],
+    )
     .replace(/[ \t]+/g, ' ')
     .replace(/\n{2,}/g, '\n')
     .trim();
@@ -23,8 +31,7 @@ export const deriveAutoTitle = (html: string, maxWords = 5): string => {
     return 'Untitled Note';
   }
 
-  const firstLine = text.split('\n').find((line) => line.trim().length > 0) ?? text;
-  const words = firstLine.trim().split(/\s+/).filter(Boolean);
+  const words = text.split(/\s+/).filter(Boolean);
   if (words.length === 0) {
     return 'Untitled Note';
   }

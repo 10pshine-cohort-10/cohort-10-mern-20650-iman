@@ -92,7 +92,10 @@ const TrashPage = (): React.JSX.Element => {
     try {
       await restoreNoteApi(note);
       if (loadPending.current) void loadTrash();
-      setNotes((prev) => prev.filter((item) => item.id !== note.id));
+      // A newer trash entry for the same note (another deletedAt) stays listed
+      setNotes((prev) =>
+        prev.filter((item) => !(item.id === note.id && item.deletedAt === note.deletedAt)),
+      );
       setStatusMessage(`Restored "${note.title}" back to your dashboard.`);
     } catch (err: unknown) {
       setError(err instanceof ApiError ? err.message : 'Could not restore note.');
