@@ -113,7 +113,7 @@ const TrashPage = (): React.JSX.Element => {
       await permanentDeleteNoteApi(note);
       if (loadPending.current) void loadTrash();
       setNotes((prev) => prev.filter((item) => item.id !== note.id));
-      setConfirmDeleteId(null);
+      setConfirmDeleteId((current) => (current === note.id ? null : current));
       setStatusMessage(`Permanently deleted "${note.title}".`);
     } catch (err: unknown) {
       setError(err instanceof ApiError ? err.message : 'Could not permanently delete note.');
