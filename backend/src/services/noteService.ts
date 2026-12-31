@@ -15,6 +15,13 @@ const assertValidId = (id: string): void => {
 
 const notFound = (): AppError => new AppError("Note not found", 404, "NOTE_NOT_FOUND");
 
+const noteChanged = (): AppError =>
+  new AppError(
+    "This note changed since you opened it. Refresh and try again.",
+    409,
+    "NOTE_CHANGED",
+  );
+
 const toResponse = (note: INote): NoteResponse => ({
   id: note._id.toString(),
   title: note.title,
@@ -64,21 +71,29 @@ export class NoteService {
     return toResponse(note);
   }
 
-  public async updateNote(id: string, userId: string, dto: UpdateNoteDTO): Promise<NoteResponse> {
+  public async updateNote(
+    id: string,
+    userId: string,
+    updatedAt: Date,
+    dto: UpdateNoteDTO,
+  ): Promise<NoteResponse> {
     assertValidId(id);
     const update: Record<string, unknown> = { ...dto };
     if (dto.content !== undefined) {
       update.plainText = htmlToText(dto.content);
     }
 
-    const note = await this.repo.updateActive(id, userId, update);
-    if (!note) throw notFound();
+    const note = await this.repo.updateActive(id, userId, updatedAt, update);
+    if (!note) {
+      if (await this.repo.findActiveById(id, userId)) throw noteChanged();
+      throw notFound();
+    }
 
     logger.info({ noteId: id, userId, event: "note.updated" }, "Note updated");
     return toResponse(note);
   }
 
-  public async softDeleteNote(id: string, userId: string, updatedAt: Date): Promise<void> {
+  public async softDeleteNote(id: string, userId: string, updatedAt: Date): Promise<NoteResponse> {
     assertValidId(id);
     if (!isTrashReady()) {
       throw new AppError(
@@ -90,17 +105,12 @@ export class NoteService {
     const note = await this.repo.softDelete(id, userId, updatedAt);
     if (!note) {
       // Still active but edited or restored since the client loaded it, e.g. a delayed retry
-      if (await this.repo.findActiveById(id, userId)) {
-        throw new AppError(
-          "This note changed since you opened it. Refresh and try again.",
-          409,
-          "NOTE_CHANGED",
-        );
-      }
+      if (await this.repo.findActiveById(id, userId)) throw noteChanged();
       throw notFound();
     }
 
     logger.info({ noteId: id, userId, event: "note.trashed" }, "Note moved to trash");
+    return toResponse(note);
   }
 
   public async getTrashNotes(userId: string): Promise<NoteResponse[]> {

@@ -21,7 +21,7 @@ export interface TrashEntryQuery {
   deletedAt: Date;
 }
 
-export interface SoftDeleteQuery {
+export interface NoteVersionQuery {
   updatedAt: Date;
 }
 

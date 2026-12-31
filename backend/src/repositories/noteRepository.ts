@@ -4,8 +4,8 @@ import type { CreateNoteDTO, NoteFilterQuery } from "../types/note.js";
 
 const toObjectId = (id: string) => new mongoose.Types.ObjectId(id);
 
-// Trash and restore set updatedAt themselves, always later than before, so a delayed request
-// carrying an older updatedAt can never match the note again
+// Edits, trash and restore set updatedAt themselves, always later than before, so a delayed
+// request carrying an older updatedAt can never match the note again
 const nextUpdatedAt = { $max: ["$$NOW", { $add: ["$updatedAt", 1] }] };
 
 const ownedBy = (id: string, userId: string) => ({
@@ -39,15 +39,21 @@ export class NoteRepository {
     return Note.findOne({ ...ownedBy(id, userId), deletedAt: null }).exec();
   }
 
+  // Matching updatedAt keeps changes saved since the client loaded the note, e.g. after a restore
   public updateActive(
     id: string,
     userId: string,
+    updatedAt: Date,
     update: Record<string, unknown>,
   ): Promise<INote | null> {
+    // $literal keeps user text such as "$title" from being read as a field path
+    const values = Object.fromEntries(
+      Object.entries(update).map(([key, value]) => [key, { $literal: value }]),
+    );
     return Note.findOneAndUpdate(
-      { ...ownedBy(id, userId), deletedAt: null },
-      { $set: update },
-      { returnDocument: "after", runValidators: true },
+      { ...ownedBy(id, userId), deletedAt: null, updatedAt },
+      [{ $set: { ...values, updatedAt: nextUpdatedAt } }],
+      { returnDocument: "after", updatePipeline: true, timestamps: false },
     ).exec();
   }
 
