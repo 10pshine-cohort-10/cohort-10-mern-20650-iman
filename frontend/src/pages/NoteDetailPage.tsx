@@ -77,9 +77,8 @@ const NoteDetail = ({ id }: NoteDetailProps): React.JSX.Element => {
     }
   };
 
-  const handleUpdate = async (title: string, content: string): Promise<void> => {
-    if (note) await save(note, title, content);
-  };
+  const handleUpdate = (title: string, content: string): Promise<void> =>
+    note ? save(note, title, content) : Promise.resolve();
 
   // Shows the latest saved version in the editor and drops the refused edits
   const handleLoadLatest = async (): Promise<void> => {

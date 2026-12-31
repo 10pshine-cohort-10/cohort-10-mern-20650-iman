@@ -8,6 +8,17 @@ import type { AuthSession, LoginPayload, SignupPayload, User } from '../types/au
 // stale: a newer lookup or a sign-in/logout happened meanwhile, so nothing was applied
 type LookupOutcome = 'adopted' | 'signedOut' | 'failed' | 'stale';
 
+// A sign-in in another tab may replace the cookie after a lookup leaves, so a 401 only
+// counts once a second lookup confirms it
+const confirmedLookup = async (isLatest: () => boolean): Promise<AuthSession> => {
+  try {
+    return await getMeApi();
+  } catch (error: unknown) {
+    if (!(error instanceof ApiError && error.status === 401) || !isLatest()) throw error;
+    return getMeApi();
+  }
+};
+
 interface AuthProviderProps {
   children: ReactNode;
 }
@@ -57,7 +68,7 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
     const isLatest = (): boolean =>
       version === sessionVersion.current && lookup === lookupSeq.current;
     try {
-      const session = await getMeApi();
+      const session = await confirmedLookup(isLatest);
       if (!isLatest()) return 'stale';
       setUser(session);
       return 'adopted';
@@ -73,9 +84,7 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
     }
   }, [setUser]);
 
-  const refreshUser = useCallback(async (): Promise<void> => {
-    await recheck();
-  }, [recheck]);
+  const refreshUser = useCallback((): Promise<void> => recheck().then(() => undefined), [recheck]);
 
   useEffect(() => {
     let active = true;
@@ -86,7 +95,7 @@ export const AuthProvider = ({ children }: AuthProviderProps): React.JSX.Element
 
     const loadCurrentUser = async (): Promise<void> => {
       try {
-        const session = await getMeApi();
+        const session = await confirmedLookup(isLatest);
         if (isLatest()) setUser(session);
       } catch (error: unknown) {
         if (!isLatest()) return;
