@@ -69,9 +69,12 @@ const NoteEditor = ({
   const [summaryResult, setSummaryResult] = useState<NoteSummaryResult | null>(null);
   const [listening, setListening] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState<string | null>(null);
+  const [finishing, setFinishing] = useState(false);
 
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const savingRef = useRef(false);
+  const unmountedRef = useRef(false);
 
   const editor = useEditor({
     extensions: [StarterKit],
@@ -87,7 +90,9 @@ const NoteEditor = ({
   });
 
   useEffect(() => {
+    unmountedRef.current = false;
     return () => {
+      unmountedRef.current = true;
       recognitionRef.current?.stop();
     };
   }, []);
@@ -138,6 +143,21 @@ const NoteEditor = ({
     });
   };
 
+  const submitAfterDictation = async (titleFor: (cleanHtml: string) => string): Promise<void> => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setFinishing(true);
+    try {
+      await finishDictation();
+      if (unmountedRef.current) return;
+      const cleanHtml = getCleanHtml();
+      await performSubmit(titleFor(cleanHtml), cleanHtml);
+    } finally {
+      savingRef.current = false;
+      setFinishing(false);
+    }
+  };
+
   const handleSubmit = async (e: FormEvent<HTMLFormElement>): Promise<void> => {
     e.preventDefault();
     const trimmedTitle = title.trim();
@@ -153,17 +173,15 @@ const NoteEditor = ({
       return;
     }
 
-    await finishDictation();
-    await performSubmit(trimmedTitle, getCleanHtml());
+    await submitAfterDictation(() => trimmedTitle);
   };
 
-  const handleContinueWithoutTitle = async (): Promise<void> => {
-    await finishDictation();
-    const cleanHtml = getCleanHtml();
-    const autoTitle = deriveAutoTitle(cleanHtml, 5);
-    setTitle(autoTitle);
-    await performSubmit(autoTitle, cleanHtml);
-  };
+  const handleContinueWithoutTitle = (): Promise<void> =>
+    submitAfterDictation((cleanHtml) => {
+      const autoTitle = deriveAutoTitle(cleanHtml, 5);
+      setTitle(autoTitle);
+      return autoTitle;
+    });
 
   const handleSummarize = (): void => {
     setSummaryResult(summarizeNoteText(getCleanHtml()));
@@ -278,7 +296,7 @@ const NoteEditor = ({
           type="text"
           value={title}
           maxLength={200}
-          disabled={readOnly}
+          disabled={readOnly || finishing}
           onChange={(e) => {
             setTitle(e.target.value);
             if (titleError) setTitleError(null);
@@ -310,7 +328,7 @@ const NoteEditor = ({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                disabled={readOnly}
+                disabled={readOnly || finishing}
                 onClick={() => void handleContinueWithoutTitle()}
                 className="cursor-pointer rounded-[6px] bg-[#d9b680] px-3 py-1.5 text-[12px] font-semibold text-[#2b2015] transition hover:bg-[#cca66c] disabled:opacity-60 dark:bg-[#d6b886] dark:text-[#241b11]"
               >
@@ -414,7 +432,7 @@ const NoteEditor = ({
         </button>
         <button
           type="submit"
-          disabled={readOnly}
+          disabled={readOnly || finishing}
           className="inline-flex cursor-pointer items-center gap-2 rounded-[8px] bg-[#d9b680] px-5 py-2.5 text-[13px] font-semibold text-[#2b2015] transition hover:bg-[#cca66c] disabled:cursor-not-allowed disabled:opacity-70 dark:bg-[#d6b886] dark:text-[#241b11] dark:hover:bg-[#c8a875]"
         >
           {submitting && (

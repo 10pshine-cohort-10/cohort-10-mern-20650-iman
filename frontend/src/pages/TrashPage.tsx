@@ -43,6 +43,9 @@ const getTrashRetentionText = (deletedAt: string | null): string => {
   return `${deletedLabel}, ${remainingLabel}`;
 };
 
+// A note trashed again is a new entry and needs its own confirmation
+const trashKey = (note: Note): string => `${note.id}:${note.deletedAt}`;
+
 const TrashPage = (): React.JSX.Element => {
   const { theme } = useTheme();
   const isDark = theme === 'dark';
@@ -51,7 +54,7 @@ const TrashPage = (): React.JSX.Element => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const listVersion = useRef(0);
@@ -116,7 +119,7 @@ const TrashPage = (): React.JSX.Element => {
       await permanentDeleteNoteApi(note);
       if (loadPending.current) void loadTrash();
       setNotes((prev) => prev.filter((item) => item.id !== note.id));
-      setConfirmDeleteId((current) => (current === note.id ? null : current));
+      setConfirmDeleteKey((current) => (current === trashKey(note) ? null : current));
       setStatusMessage(`Permanently deleted "${note.title}".`);
     } catch (err: unknown) {
       setError(err instanceof ApiError ? err.message : 'Could not permanently delete note.');
@@ -240,7 +243,7 @@ const TrashPage = (): React.JSX.Element => {
           {notes.map((note) => {
             const safeHtml = sanitizeHtml(note.content || '');
             const isBusy = pendingIds.has(note.id);
-            const isConfirming = confirmDeleteId === note.id;
+            const isConfirming = confirmDeleteKey === trashKey(note);
 
             return (
               <article
@@ -288,7 +291,7 @@ const TrashPage = (): React.JSX.Element => {
                       <button
                         type="button"
                         disabled={isBusy}
-                        onClick={() => setConfirmDeleteId(null)}
+                        onClick={() => setConfirmDeleteKey(null)}
                         className="cursor-pointer px-1.5 py-1 text-[12px] font-medium text-[#5e5144] hover:text-[#2c241b] dark:text-[#c3b9a8] dark:hover:text-[#f0e8db]"
                       >
                         Cancel
@@ -298,7 +301,7 @@ const TrashPage = (): React.JSX.Element => {
                     <button
                       type="button"
                       disabled={isBusy}
-                      onClick={() => setConfirmDeleteId(note.id)}
+                      onClick={() => setConfirmDeleteKey(trashKey(note))}
                       className="cursor-pointer rounded-[8px] border border-[#b16960]/50 px-3.5 py-2 text-[12px] font-semibold text-[#8f382f] transition hover:bg-[#fcedea] disabled:opacity-50 dark:text-[#f1aca3] dark:hover:bg-[#352321]"
                     >
                       Delete Forever
