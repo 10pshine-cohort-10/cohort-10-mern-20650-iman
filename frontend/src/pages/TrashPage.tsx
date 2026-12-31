@@ -54,6 +54,7 @@ const TrashPage = (): React.JSX.Element => {
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -88,13 +89,14 @@ const TrashPage = (): React.JSX.Element => {
   const handleRetry = (): void => {
     setLoading(true);
     setError(null);
+    setActionError(null);
     void loadTrash();
   };
 
   const handleRestore = async (note: Note): Promise<void> => {
     if (pendingIds.has(note.id)) return;
     setPendingIds((prev) => new Set(prev).add(note.id));
-    setError(null);
+    setActionError(null);
     try {
       await restoreNoteApi(note);
       if (loadPending.current) void loadTrash();
@@ -104,7 +106,7 @@ const TrashPage = (): React.JSX.Element => {
       );
       setStatusMessage(`Restored "${note.title}" back to your dashboard.`);
     } catch (err: unknown) {
-      setError(err instanceof ApiError ? err.message : 'Could not restore note.');
+      setActionError(err instanceof ApiError ? err.message : 'Could not restore note.');
     } finally {
       setPendingIds((prev) => {
         const next = new Set(prev);
@@ -117,7 +119,7 @@ const TrashPage = (): React.JSX.Element => {
   const handlePermanentDelete = async (note: Note): Promise<void> => {
     if (pendingIds.has(note.id)) return;
     setPendingIds((prev) => new Set(prev).add(note.id));
-    setError(null);
+    setActionError(null);
     try {
       await permanentDeleteNoteApi(note);
       if (loadPending.current) void loadTrash();
@@ -125,7 +127,7 @@ const TrashPage = (): React.JSX.Element => {
       setConfirmDeleteKey((current) => (current === trashKey(note) ? null : current));
       setStatusMessage(`Permanently deleted "${note.title}".`);
     } catch (err: unknown) {
-      setError(err instanceof ApiError ? err.message : 'Could not permanently delete note.');
+      setActionError(err instanceof ApiError ? err.message : 'Could not permanently delete note.');
     } finally {
       setPendingIds((prev) => {
         const next = new Set(prev);
@@ -197,14 +199,14 @@ const TrashPage = (): React.JSX.Element => {
         </div>
       )}
 
-      {error && (
+      {(actionError || error) && (
         <div
           role="alert"
           className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] bg-[#fcedea] px-4 py-3 text-[13px] text-[#8f382f] dark:bg-[#352321] dark:text-[#f1aca3]"
         >
           <div className="flex items-center gap-2">
             <img src={alertIcon} alt="" width={17} height={17} className="block h-[17px] w-[17px]" />
-            <span>{error}</span>
+            <span>{actionError || error}</span>
           </div>
           <button
             type="button"
