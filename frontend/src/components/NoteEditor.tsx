@@ -356,7 +356,7 @@ const NoteEditor = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              disabled={readOnly}
+              disabled={readOnly || finishing}
               onClick={handleToggleVoice}
               className={[
                 'cursor-pointer rounded-[6px] border px-2.5 py-1 text-[12px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-60',

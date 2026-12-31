@@ -225,7 +225,7 @@ const TrashPage = (): React.JSX.Element => {
             />
           ))}
         </div>
-      ) : !loaded ? null : notes.length === 0 ? (
+      ) : notes.length === 0 && !loaded ? null : notes.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-[13px] border border-dashed border-[#d9ccbb] bg-[#fffdf9] px-6 py-16 text-center dark:border-[#413a30] dark:bg-[#22201d]">
           <img
             src={isDark ? trashDarkIcon : trashLightIcon}
