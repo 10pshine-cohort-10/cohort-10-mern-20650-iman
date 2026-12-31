@@ -172,7 +172,7 @@ MONGO_APP_PASSWORD=<choose_another_strong_password>
 ```
 The backend signs in as `MONGO_APP_USER`, which can only access `notes_db`.
 
-Then start the container:
+If you already have a `mongo-data` volume from an earlier setup, do not start the container yet: follow **Already have a `mongo-data` volume?** below first. Otherwise start the container:
 ```powershell
 docker compose up -d
 ```
@@ -213,12 +213,16 @@ Otherwise, reset both its password and its roles, so it ends up with only `readW
 db.updateUser("<app_username>", { pwd: passwordPrompt(), roles: [{ role: "readWrite", db: "notes_db" }] })
 db.getUser("<app_username>").roles
 ```
+Then list all users with `db.getUsers()`. If an app user from an earlier setup has a different name, remove it so its old password stops working:
+```js
+db.dropUser("<old_app_username>")
+```
 If the root password was ever a placeholder such as `change_me`, change it too:
 ```js
 use admin
 db.changeUserPassword("<root_username>", passwordPrompt())
 ```
-Then list the notes indexes. Drop any `deletedAt` index whose `expireAfterSeconds` is not `2592000` (30 days) or that has a `partialFilterExpression`, and any text index with extra key fields or a `partialFilterExpression`; the backend creates the right ones at startup:
+Then list the notes indexes. Drop any `deletedAt` index whose `expireAfterSeconds` is not `2592000` (30 days) or that has a `partialFilterExpression`, and any text index whose key has fields other than `_fts` and `_ftsx`, whose `weights` are not exactly `title` and `plainText`, or that has a `partialFilterExpression` (MongoDB allows only one text index, so a different one blocks the search index); the backend creates the right ones at startup:
 ```js
 use notes_db
 db.notes.getIndexes()
