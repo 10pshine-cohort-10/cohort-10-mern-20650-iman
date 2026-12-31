@@ -52,6 +52,7 @@ const TrashPage = (): React.JSX.Element => {
 
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(new Set());
   const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
@@ -69,9 +70,11 @@ const TrashPage = (): React.JSX.Element => {
       const trashed = await getTrashNotesApi();
       if (version !== listVersion.current) return;
       setNotes(trashed);
+      setLoaded(true);
       setError(null);
     } catch (err: unknown) {
       if (version !== listVersion.current) return;
+      setLoaded(false);
       setError(err instanceof ApiError ? err.message : 'Failed to load trashed notes.');
     }
     loadPending.current = false;
@@ -222,7 +225,7 @@ const TrashPage = (): React.JSX.Element => {
             />
           ))}
         </div>
-      ) : notes.length === 0 ? (
+      ) : !loaded ? null : notes.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-[13px] border border-dashed border-[#d9ccbb] bg-[#fffdf9] px-6 py-16 text-center dark:border-[#413a30] dark:bg-[#22201d]">
           <img
             src={isDark ? trashDarkIcon : trashLightIcon}

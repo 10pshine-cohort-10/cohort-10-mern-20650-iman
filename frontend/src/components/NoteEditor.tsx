@@ -73,6 +73,7 @@ const NoteEditor = ({
 
   const titleInputRef = useRef<HTMLInputElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const dictationEndRef = useRef<Promise<void> | null>(null);
   const savingRef = useRef(false);
   const unmountedRef = useRef(false);
 
@@ -123,24 +124,10 @@ const NoteEditor = ({
   // Falls back after a short wait in case the browser never reports the end.
   const finishDictation = (): Promise<void> => {
     const recognition = recognitionRef.current;
-    if (!recognition || !listening) return Promise.resolve();
-    return new Promise((resolve) => {
-      const timer = setTimeout(resolve, 2000);
-      const done = (): void => {
-        clearTimeout(timer);
-        resolve();
-      };
-      const { onend, onerror } = recognition;
-      recognition.onend = () => {
-        onend?.();
-        done();
-      };
-      recognition.onerror = () => {
-        onerror?.();
-        done();
-      };
-      recognition.stop();
-    });
+    const ended = dictationEndRef.current;
+    if (!recognition || !ended) return Promise.resolve();
+    recognition.stop();
+    return Promise.race([ended, new Promise<void>((resolve) => setTimeout(resolve, 2000))]);
   };
 
   const submitAfterDictation = async (titleFor: (cleanHtml: string) => string): Promise<void> => {
@@ -241,19 +228,31 @@ const NoteEditor = ({
       }
     };
 
-    // A recognizer that was replaced must not change the current one's state
-    recognition.onerror = () => {
-      if (recognitionRef.current !== recognition) return;
+    // Stays active until onend, so a save after Stop still waits for the last result
+    let markEnded = (): void => {};
+    const ended = new Promise<void>((resolve) => {
+      markEnded = resolve;
+    });
+    const finish = (): boolean => {
+      markEnded();
+      // A recognizer that was replaced must not change the current one's state
+      if (recognitionRef.current !== recognition) return false;
+      recognitionRef.current = null;
+      dictationEndRef.current = null;
       setListening(false);
-      setVoiceNotice('Microphone access was blocked or interrupted.');
+      return true;
+    };
+
+    recognition.onerror = () => {
+      if (finish()) setVoiceNotice('Microphone access was blocked or interrupted.');
     };
 
     recognition.onend = () => {
-      if (recognitionRef.current !== recognition) return;
-      setListening(false);
+      finish();
     };
 
     recognitionRef.current = recognition;
+    dictationEndRef.current = ended;
     recognition.start();
     setListening(true);
   };
