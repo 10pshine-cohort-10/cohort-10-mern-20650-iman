@@ -247,8 +247,8 @@ const DashboardPage = (): React.JSX.Element => {
             <img src={checkToastIcon} alt="" width={16} height={16} className="block h-4 w-4" />
           </span>
           <div className="flex flex-col gap-px">
-            <p className="text-[14px] font-semibold leading-[20px] text-[#2c241b] dark:text-[#f0e8db]">
-              Note moved to Trash
+            <p className="max-w-[240px] truncate text-[14px] font-semibold leading-[20px] text-[#2c241b] dark:text-[#f0e8db]">
+              "{toast.title}" moved to Trash
             </p>
             <p className="text-[12px] leading-[17px] text-[#5e5144] dark:text-[#c3b9a8]">
               You can restore it from Trash.

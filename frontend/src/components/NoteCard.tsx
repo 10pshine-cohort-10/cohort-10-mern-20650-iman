@@ -20,7 +20,10 @@ const NoteCard = ({ note, onDelete, deleting = false }: NoteCardProps): React.JS
   const isDark = theme === 'dark';
 
   const safeHtml = sanitizeHtml(note.content || '');
-  const hasContent = (note.plainText && note.plainText.trim().length > 0) || safeHtml.replace(/<[^>]+>/g, '').trim().length > 0;
+  const hasContent =
+    (note.plainText && note.plainText.trim().length > 0) ||
+    safeHtml.replace(/<[^>]+>/g, '').trim().length > 0 ||
+    /<(img|hr)\b/i.test(safeHtml);
   const updatedLabel = formatRelativeDate(note.updatedAt);
 
   return (

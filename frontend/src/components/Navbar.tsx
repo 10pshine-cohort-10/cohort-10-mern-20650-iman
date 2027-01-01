@@ -73,7 +73,10 @@ const Navbar = (): React.JSX.Element => {
     };
 
     document.addEventListener('keydown', onKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     return () => {
+      document.body.style.overflow = previousOverflow;
       desktop.removeEventListener('change', closeOnDesktop);
       document.removeEventListener('keydown', onKeyDown);
       menuButton?.focus();

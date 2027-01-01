@@ -15,7 +15,7 @@ export const extractPlainText = (html: string): string => {
   return clean
     .replace(/<\/(p|div|h[1-6]|li|blockquote|pre)>/gi, '\n')
     .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
+    .replace(/<[^>]+>/g, '')
     .replace(
       /&(nbsp|amp|lt|gt|quot|#39);/gi,
       (_match, name: string) => ENTITIES[name.toLowerCase()],
