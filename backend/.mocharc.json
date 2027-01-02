@@ -1,0 +1,7 @@
+{
+  "node-option": ["import=tsx"],
+  "spec": ["test/**/*.test.ts"],
+  "require": ["test/setup.ts"],
+  "timeout": 5000,
+  "exit": true
+}

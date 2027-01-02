@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import sessionSpinner from '../assets/figma/session-spinner.svg';
 import { useAuth } from '../hooks/useAuth';
 
 const ProtectedRoute = (): React.JSX.Element => {
@@ -15,13 +16,21 @@ const ProtectedRoute = (): React.JSX.Element => {
   if (loading) {
     return (
       <div
-        className="flex min-h-screen items-center justify-center bg-white text-gray-600 dark:bg-gray-950 dark:text-gray-300"
+        className="flex min-h-screen items-center justify-center bg-[#f7f3ec] text-[#2c241b] dark:bg-[#191816] dark:text-[#f0e8db]"
         role="status"
         aria-live="polite"
       >
-        <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent" />
-          <p className="text-sm font-medium">Checking session...</p>
+        <div className="flex flex-col items-center gap-[13px]">
+          <div className="flex items-center justify-center rounded-[24px] bg-[#f1e4d3] p-[11px] dark:bg-[#352b20]">
+            <img
+              src={sessionSpinner}
+              alt=""
+              width={24}
+              height={24}
+              className="block h-6 w-6 animate-spin"
+            />
+          </div>
+          <p className="text-[15px] font-semibold leading-[21px]">Checking session...</p>
         </div>
       </div>
     );
@@ -29,16 +38,16 @@ const ProtectedRoute = (): React.JSX.Element => {
 
   if (!user && sessionCheckFailed) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-white text-gray-600 dark:bg-gray-950 dark:text-gray-300">
-        <div className="flex flex-col items-center gap-3">
-          <p className="text-sm font-medium" role="alert">
+      <div className="flex min-h-screen items-center justify-center bg-[#f7f3ec] text-[#2c241b] dark:bg-[#191816] dark:text-[#f0e8db]">
+        <div className="flex flex-col items-center gap-[13px]">
+          <p className="text-[15px] font-semibold leading-[21px]" role="alert">
             {retrying ? 'Checking session...' : 'Could not check your session.'}
           </p>
           <button
             type="button"
             disabled={retrying}
             onClick={() => void retry()}
-            className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+            className="cursor-pointer rounded-[8px] bg-[#d9b680] px-4 py-2 text-[13px] font-semibold text-[#2b2015] transition hover:bg-[#cca66c] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#d6b886] dark:text-[#241b11] dark:hover:bg-[#c8a875]"
           >
             Try again
           </button>

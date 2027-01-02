@@ -90,7 +90,7 @@ const EditorToolbar = ({
     <div
       role="toolbar"
       aria-label="Formatting options"
-      className="flex flex-wrap items-center gap-1.5 border-b border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-800 dark:bg-gray-900/80"
+      className="flex flex-wrap items-center gap-1.5 border-b border-[#e6dcd0] bg-[#fffcf7] px-3 py-2 dark:border-[#373229] dark:bg-[#1d1b18]"
     >
       {actions.map((action) => {
         const active = action.isActive();
@@ -106,10 +106,10 @@ const EditorToolbar = ({
             disabled={actionDisabled}
             onClick={action.onClick}
             className={[
-              'cursor-pointer rounded-md px-2.5 py-1 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+              'cursor-pointer rounded-[6px] px-2.5 py-1 text-[12px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40',
               active
-                ? 'bg-indigo-600 text-white'
-                : 'text-gray-700 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-gray-800',
+                ? 'bg-[#f1e4d3] text-[#805626] dark:bg-[#352b20] dark:text-[#d6b886]'
+                : 'text-[#5e5144] hover:bg-[#f1ebe1] hover:text-[#2c241b] dark:text-[#c3b9a8] dark:hover:bg-[#2a2620] dark:hover:text-[#f0e8db]',
             ].join(' ')}
           >
             {action.label}
