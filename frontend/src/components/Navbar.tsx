@@ -1,15 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import closeMenuIcon from '../assets/figma/close-menu.svg';
 import gridIcon from '../assets/figma/grid-icon.svg';
 import logoutIcon from '../assets/figma/logout-icon.svg';
-import menuIcon from '../assets/figma/menu-icon.svg';
 import noteBrandDark from '../assets/figma/note-brand-dark.svg';
 import noteBrandLight from '../assets/figma/note-brand-light.svg';
 import profileNavIcon from '../assets/figma/profile-nav.svg';
 import trashNavIcon from '../assets/figma/trash-nav.svg';
 import { useAuth } from '../hooks/useAuth';
 import { useTheme } from '../hooks/useTheme';
+import { ApiError } from '../types/api';
 import ThemeToggle from './ThemeToggle';
 
 interface NavItem {
@@ -31,14 +30,70 @@ const Navbar = (): React.JSX.Element => {
   const navigate = useNavigate();
 
   const isDark = theme === 'dark';
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
+
+  // While the drawer is open, keyboard focus stays inside it and Escape closes it;
+  // on close, focus goes back to the menu button
+  useEffect(() => {
+    if (!menuOpen) return;
+    const menuButton = menuButtonRef.current;
+    // The drawer is hidden from the sm breakpoint up, so close it there instead of
+    // trapping focus in something the user cannot see
+    const desktop = window.matchMedia('(min-width: 40rem)');
+    const closeOnDesktop = (): void => {
+      if (desktop.matches) setMenuOpen(false);
+    };
+    desktop.addEventListener('change', closeOnDesktop);
+    const focusable = (): HTMLElement[] =>
+      Array.from(
+        drawerRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? [],
+      );
+    focusable()[0]?.focus();
+
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        setMenuOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = focusable();
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (!first || !last) return;
+      const active = document.activeElement;
+      const inside = drawerRef.current?.contains(active) ?? false;
+      if (event.shiftKey && (active === first || !inside)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !inside)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', onKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      desktop.removeEventListener('change', closeOnDesktop);
+      document.removeEventListener('keydown', onKeyDown);
+      menuButton?.focus();
+    };
+  }, [menuOpen]);
 
   const handleLogout = async (): Promise<void> => {
     setMenuOpen(false);
     try {
       await logout();
       navigate('/login', { replace: true });
-    } catch {
-      window.alert('Could not sign out. Check your connection and try again.');
+    } catch (err: unknown) {
+      window.alert(
+        err instanceof ApiError && err.code === 'SESSION_CHANGED'
+          ? 'Another tab signed in again, and that session is now shown. Sign out again to end it.'
+          : 'Could not sign out. Check your connection and try again.',
+      );
     }
   };
 
@@ -118,19 +173,29 @@ const Navbar = (): React.JSX.Element => {
         <div className="ml-auto flex items-center gap-2 sm:hidden">
           <ThemeToggle className="min-h-[44px] min-w-[44px]" />
           <button
+            ref={menuButtonRef}
             type="button"
             aria-label={menuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={menuOpen}
             onClick={() => setMenuOpen((prev) => !prev)}
-            className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[8px] border border-[#d9ccbb] p-[9px] dark:border-[#413a30]"
+            className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[8px] border border-[#d9ccbb] p-[9px] text-[#2c241b] dark:border-[#413a30] dark:text-[#f0e8db]"
           >
-            <img
-              src={menuIcon}
-              alt=""
+            <svg
               width={18}
               height={18}
-              className="block h-[18px] w-[18px] invert dark:invert-0"
-            />
+              viewBox="0 0 18 18"
+              fill="none"
+              aria-hidden="true"
+              className="block h-[18px] w-[18px]"
+            >
+              <path
+                d="M3 4.5H15M3 9H15M3 13.5H15"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
           </button>
         </div>
       </nav>
@@ -140,10 +205,17 @@ const Navbar = (): React.JSX.Element => {
           <button
             type="button"
             aria-label="Close navigation drawer"
+            tabIndex={-1}
             onClick={() => setMenuOpen(false)}
             className="absolute inset-0 bg-[#100f0c]/45"
           />
-          <aside className="absolute top-0 right-0 flex h-full w-[310px] flex-col gap-[18px] border-l border-[#e6dcd0] bg-[#fffcf7] px-5 py-[22px] dark:border-[#373229] dark:bg-[#22201d]">
+          <aside
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu"
+            className="absolute top-0 right-0 flex h-full w-[310px] flex-col gap-[18px] overflow-y-auto border-l border-[#e6dcd0] bg-[#fffcf7] px-5 py-[22px] dark:border-[#373229] dark:bg-[#22201d]"
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="text-[20px] font-semibold leading-[29px] text-[#2c241b] dark:text-[#f0e8db]">
                 Menu
@@ -152,15 +224,24 @@ const Navbar = (): React.JSX.Element => {
                 type="button"
                 aria-label="Close menu"
                 onClick={() => setMenuOpen(false)}
-                className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[8px] border border-[#d9ccbb] p-[9px] dark:border-[#413a30]"
+                className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-[8px] border border-[#d9ccbb] p-[9px] text-[#2c241b] dark:border-[#413a30] dark:text-[#f0e8db]"
               >
-                <img
-                  src={closeMenuIcon}
-                  alt=""
+                <svg
                   width={18}
                   height={18}
-                  className="block h-[18px] w-[18px] invert dark:invert-0"
-                />
+                  viewBox="0 0 18 18"
+                  fill="none"
+                  aria-hidden="true"
+                  className="block h-[18px] w-[18px]"
+                >
+                  <path
+                    d="M4.5 4.5L13.5 13.5M13.5 4.5L4.5 13.5"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
               </button>
             </div>
 

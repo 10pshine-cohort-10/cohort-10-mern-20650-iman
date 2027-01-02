@@ -10,6 +10,8 @@ import { ApiError } from '../types/api';
 interface LocationState {
   from?: {
     pathname?: string;
+    search?: string;
+    hash?: string;
   };
 }
 
@@ -64,7 +66,10 @@ const LoginPage = (): React.JSX.Element => {
   const [submitting, setSubmitting] = useState(false);
 
   const state = location.state as LocationState | null;
-  const redirectTo = state?.from?.pathname || '/';
+  const from = state?.from;
+  const redirectTo = from?.pathname
+    ? `${from.pathname}${from.search ?? ''}${from.hash ?? ''}`
+    : '/';
 
   if (!loading && user) {
     return <Navigate to={redirectTo} replace />;
@@ -157,10 +162,13 @@ const LoginPage = (): React.JSX.Element => {
             value={email}
             onChange={(e) => {
               setEmail(e.target.value);
+              setAlert(null);
               if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
             }}
             placeholder="you@example.com"
+            required
             aria-invalid={Boolean(fieldErrors.email)}
+            aria-describedby={fieldErrors.email ? 'login-email-error' : undefined}
             className={[
               'h-[43px] w-full rounded-[8px] border bg-[#fffcf7] px-3 text-[13px] leading-[18px] text-[#2c241b] placeholder-[#8c7d6b] transition focus:outline-none dark:bg-[#191816] dark:text-[#f0e8db] dark:placeholder-[#aa9f8e]',
               fieldErrors.email
@@ -169,7 +177,10 @@ const LoginPage = (): React.JSX.Element => {
             ].join(' ')}
           />
           {fieldErrors.email && (
-            <p className="text-[12px] font-medium leading-[17px] text-[#8f382f] dark:text-[#f1aca3]">
+            <p
+              id="login-email-error"
+              className="text-[12px] font-medium leading-[17px] text-[#8f382f] dark:text-[#f1aca3]"
+            >
               {fieldErrors.email}
             </p>
           )}
@@ -197,11 +208,14 @@ const LoginPage = (): React.JSX.Element => {
               value={password}
               onChange={(e) => {
                 setPassword(e.target.value);
+                setAlert(null);
                 if (fieldErrors.password)
                   setFieldErrors((prev) => ({ ...prev, password: undefined }));
               }}
               placeholder="Enter your password"
+              required
               aria-invalid={Boolean(fieldErrors.password)}
+              aria-describedby={fieldErrors.password ? 'login-password-error' : undefined}
               className="flex-1 bg-transparent text-[13px] leading-[18px] text-[#2c241b] placeholder-[#8c7d6b] focus:outline-none dark:text-[#f0e8db] dark:placeholder-[#aa9f8e]"
             />
             <button
@@ -220,7 +234,10 @@ const LoginPage = (): React.JSX.Element => {
             </button>
           </div>
           {fieldErrors.password && (
-            <p className="text-[12px] font-medium leading-[17px] text-[#8f382f] dark:text-[#f1aca3]">
+            <p
+              id="login-password-error"
+              className="text-[12px] font-medium leading-[17px] text-[#8f382f] dark:text-[#f1aca3]"
+            >
               {fieldErrors.password}
             </p>
           )}
@@ -253,6 +270,7 @@ const LoginPage = (): React.JSX.Element => {
         <span>New to Notes?</span>
         <Link
           to="/signup"
+          state={location.state}
           className="font-semibold text-[#805626] hover:underline dark:text-[#d6b886]"
         >
           Sign up

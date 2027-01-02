@@ -1,21 +1,54 @@
 import client from './client';
 import type { ApiSuccessResponse } from '../types/api';
-import type { AuthUserData, LoginPayload, SignupPayload, User } from '../types/auth';
+import type { AuthSession, AuthUserData, LoginPayload, SignupPayload } from '../types/auth';
 
-export const signupApi = (payload: SignupPayload): Promise<User> =>
-  client
-    .post<ApiSuccessResponse<AuthUserData>>('/api/auth/signup', payload)
-    .then((response) => response.data.data.user);
+const AUTH_COOKIE_LOCK = 'notes_auth_cookie';
 
-export const loginApi = (payload: LoginPayload): Promise<User> =>
-  client
-    .post<ApiSuccessResponse<AuthUserData>>('/api/auth/login', payload)
-    .then((response) => response.data.data.user);
+const toSession = ({ user, sessionId }: AuthUserData): AuthSession => ({
+  user,
+  sessionId: sessionId ?? null,
+});
 
-export const logoutApi = (): Promise<void> =>
-  client.post('/api/auth/logout').then(() => undefined);
+// Serialize cookie-mutating auth requests across all open tabs so an in-flight
+// logout response from one tab cannot overwrite a newer login cookie from another.
+const withAuthCookieLock = async <T>(task: () => Promise<T>): Promise<T> => {
+  if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+    return navigator.locks.request(AUTH_COOKIE_LOCK, () => task());
+  }
+  return task();
+};
 
-export const getMeApi = (): Promise<User> =>
+export const signupApi = (payload: SignupPayload): Promise<AuthSession> =>
+  withAuthCookieLock(() =>
+    client
+      .post<ApiSuccessResponse<AuthUserData>>('/api/auth/signup', payload)
+      .then((response) => toSession(response.data.data)),
+  );
+
+export const loginApi = (payload: LoginPayload): Promise<AuthSession> =>
+  withAuthCookieLock(() =>
+    client
+      .post<ApiSuccessResponse<AuthUserData>>('/api/auth/login', payload)
+      .then((response) => toSession(response.data.data)),
+  );
+
+// The server refuses if the cookie now belongs to another account or another sign-in;
+// "none" stands for a sign-in from before session IDs existed
+export const logoutApi = (
+  shownUserId: string | null,
+  shownSessionId: string | null,
+): Promise<void> =>
+  withAuthCookieLock(() =>
+    client
+      .post('/api/auth/logout', null, {
+        headers: shownUserId
+          ? { 'X-Session-User': shownUserId, 'X-Session-Id': shownSessionId ?? 'none' }
+          : {},
+      })
+      .then(() => undefined),
+  );
+
+export const getMeApi = (): Promise<AuthSession> =>
   client
     .get<ApiSuccessResponse<AuthUserData>>('/api/users/me')
-    .then((response) => response.data.data.user);
+    .then((response) => toSession(response.data.data));

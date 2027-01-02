@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { createNoteApi } from '../api/notesApi';
 import noteLabelDark from '../assets/figma/note-label-dark.svg';
@@ -14,14 +14,24 @@ const NewNotePage = (): React.JSX.Element => {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A create that finishes after the user left must not pull them back to the dashboard
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const handleCreate = async (title: string, content: string): Promise<void> => {
     setSubmitting(true);
     setError(null);
     try {
       await createNoteApi({ title, content });
-      navigate('/', { replace: true });
+      if (mounted.current) navigate('/', { replace: true });
     } catch (err: unknown) {
+      if (!mounted.current) return;
       setError(err instanceof ApiError ? err.message : 'Failed to create note.');
       setSubmitting(false);
     }
