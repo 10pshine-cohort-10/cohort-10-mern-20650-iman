@@ -81,7 +81,10 @@ describe("Controllers", () => {
     it("logout clears token cookie and returns json success", async () => {
       const controller = new AuthController(sinon.createStubInstance(AuthService));
       const { res, jsonStub, clearCookieStub } = createMockRes();
-      const req = { user: { id: "u1", name: "Alex", email: "alex@example.com" } } as Request;
+      const req = {
+        user: { id: "u1", name: "Alex", email: "alex@example.com" },
+        headers: {},
+      } as Request;
 
       await controller.logout(req, res, (() => undefined) as NextFunction);
 
@@ -167,11 +170,13 @@ describe("Controllers", () => {
       const controller = new NoteController(noteService);
       const req = { user: { id: "u1" }, params: { id: "n1" } } as unknown as Request;
 
+      const deletedAt = new Date();
       const restoreMock = createMockRes();
+      Object.assign(restoreMock.res, { locals: { query: { deletedAt } } });
       await controller.restore(req, restoreMock.res, (() => undefined) as NextFunction);
+      expect(noteService.restoreNote.calledOnceWithExactly("n1", "u1", deletedAt)).to.equal(true);
       expect(restoreMock.jsonStub.firstCall.args[0].success).to.equal(true);
 
-      const deletedAt = new Date();
       const deleteMock = createMockRes();
       Object.assign(deleteMock.res, { locals: { query: { deletedAt } } });
       await controller.permanentDelete(req, deleteMock.res, (() => undefined) as NextFunction);
@@ -199,12 +204,23 @@ describe("Controllers", () => {
       await controller.getById(req, getMock.res, (() => undefined) as NextFunction);
       expect(getMock.jsonStub.firstCall.args[0].data.note).to.equal(fakeNote);
 
+      const updatedAt = new Date();
       const updateMock = createMockRes();
+      Object.assign(updateMock.res, { locals: { query: { updatedAt } } });
       await controller.update(req, updateMock.res, (() => undefined) as NextFunction);
+      expect(noteService.updateNote.firstCall.args.slice(0, 3)).to.deep.equal([
+        "n1",
+        "u1",
+        updatedAt,
+      ]);
       expect(updateMock.jsonStub.firstCall.args[0].data.note).to.equal(fakeNote);
 
       const trashMock = createMockRes();
+      Object.assign(trashMock.res, { locals: { query: { updatedAt } } });
       await controller.softDelete(req, trashMock.res, (() => undefined) as NextFunction);
+      expect(noteService.softDeleteNote.calledOnceWithExactly("n1", "u1", updatedAt)).to.equal(
+        true,
+      );
       expect(trashMock.jsonStub.firstCall.args[0].success).to.equal(true);
 
       const listTrashMock = createMockRes();

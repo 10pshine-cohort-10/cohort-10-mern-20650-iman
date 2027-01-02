@@ -211,22 +211,31 @@ describe("Services", () => {
       noteRepo.updateActive.resolves(makeNoteDoc() as never);
       const service = new NoteService(noteRepo);
 
-      const updated = await service.updateNote(noteId.toString(), userId, {
+      const updatedAt = new Date();
+      const updated = await service.updateNote(noteId.toString(), userId, updatedAt, {
         title: "New",
         content: "<p>Updated</p>",
       });
       expect(updated.id).to.equal(noteId.toString());
-      expect(noteRepo.updateActive.firstCall.args[2]).to.deep.include({
+      expect(noteRepo.updateActive.firstCall.args[3]).to.deep.include({
         title: "New",
         plainText: "Updated",
       });
 
       noteRepo.updateActive.resolves(null);
       try {
-        await service.updateNote(noteId.toString(), userId, { title: "Missing" });
+        await service.updateNote(noteId.toString(), userId, updatedAt, { title: "Missing" });
         expect.fail("Expected updateNote to throw");
       } catch (err) {
         expect((err as AppError).code).to.equal("NOTE_NOT_FOUND");
+      }
+
+      noteRepo.findActiveById.resolves(makeNoteDoc() as never);
+      try {
+        await service.updateNote(noteId.toString(), userId, updatedAt, { title: "Stale" });
+        expect.fail("Expected updateNote to throw");
+      } catch (err) {
+        expect((err as AppError).code).to.equal("NOTE_CHANGED");
       }
     });
 
@@ -243,16 +252,50 @@ describe("Services", () => {
       noteRepo.softDelete.resolves(makeNoteDoc() as never);
       const service = new NoteService(noteRepo);
 
-      await service.softDeleteNote(noteId.toString(), userId);
-      expect(noteRepo.softDelete.calledOnceWithExactly(noteId.toString(), userId)).to.equal(true);
+      const updatedAt = new Date();
+      await service.softDeleteNote(noteId.toString(), userId, updatedAt);
+      expect(
+        noteRepo.softDelete.calledOnceWithExactly(noteId.toString(), userId, updatedAt),
+      ).to.equal(true);
 
       noteRepo.softDelete.resolves(null);
       try {
-        await service.softDeleteNote(noteId.toString(), userId);
+        await service.softDeleteNote(noteId.toString(), userId, updatedAt);
         expect.fail("Expected softDeleteNote to throw");
       } catch (err) {
         expect((err as AppError).code).to.equal("NOTE_NOT_FOUND");
       }
+
+      noteRepo.findActiveById.resolves(makeNoteDoc() as never);
+      try {
+        await service.softDeleteNote(noteId.toString(), userId, updatedAt);
+        expect.fail("Expected softDeleteNote to throw");
+      } catch (err) {
+        expect((err as AppError).code).to.equal("NOTE_CHANGED");
+      }
+    });
+
+    it("refuses search and trash with 503 until their indexes are confirmed", async () => {
+      sinon.stub(User, "createIndexes").resolves();
+      sinon.stub(Note, "createIndexes").resolves();
+      sinon.stub(Note.collection, "indexes").resolves([] as never);
+      await ensureIndexes();
+
+      const noteRepo = sinon.createStubInstance(NoteRepository);
+      const service = new NoteService(noteRepo);
+      for (const attempt of [
+        () => service.getNotes(userId, { search: "plan" }),
+        () => service.softDeleteNote(noteId.toString(), userId, new Date()),
+      ]) {
+        try {
+          await attempt();
+          expect.fail("Expected a 503");
+        } catch (err) {
+          expect((err as AppError).statusCode).to.equal(503);
+        }
+      }
+      expect(noteRepo.findActiveByUser.called).to.equal(false);
+      expect(noteRepo.softDelete.called).to.equal(false);
     });
 
     it("getTrashNotes and restoreNote return formatted note responses", async () => {
@@ -283,13 +326,22 @@ describe("Services", () => {
   });
 
   describe("AuthService extra cases", () => {
-    it("verifyToken returns decoded payload and rejects invalid token payload", () => {
+    it("verifyToken returns decoded payload and rejects invalid token payload", async () => {
       const userRepo = sinon.createStubInstance(UserRepository);
+      userRepo.findByEmail.resolves(null);
+      const userId = new mongoose.Types.ObjectId();
+      userRepo.create.resolves({ _id: userId, name: "Alex", email: "alex@example.com" } as never);
+      sinon.stub(bcryptjs, "hash").resolves("hashed_pw" as never);
       const service = new AuthService(userRepo);
-      const token = service.signToken("user-123");
+      const { token, sessionId } = await service.signup({
+        name: "Alex",
+        email: "alex@example.com",
+        password: "secret123",
+      });
 
       const decoded = service.verifyToken(token);
-      expect(decoded.id).to.equal("user-123");
+      expect(decoded.id).to.equal(userId.toString());
+      expect(decoded.sid).to.equal(sessionId);
 
       expect(() => service.verifyToken("invalid.jwt.token")).to.throw();
     });

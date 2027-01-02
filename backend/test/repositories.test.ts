@@ -123,13 +123,26 @@ describe("Repositories", () => {
       expect(options.updatePipeline).to.equal(true);
     });
 
+    it("updateActive matches the loaded version and stores values as literals", async () => {
+      const execStub = sinon.stub().resolves(null);
+      const stub = sinon.stub(Note, "findOneAndUpdate").returns({ exec: execStub } as never);
+
+      const updatedAt = new Date();
+      await repo.updateActive(noteId, userId, updatedAt, { title: "$title" });
+      expect(stub.firstCall.args[0]).to.include({ deletedAt: null, updatedAt });
+      const [stage] = stub.firstCall.args[1] as [{ $set: { title: unknown } }];
+      expect(stage.$set.title).to.deep.equal({ $literal: "$title" });
+    });
+
     it("restore sets deletedAt back to null on trashed note", async () => {
       const execStub = sinon.stub().resolves(null);
       const stub = sinon.stub(Note, "findOneAndUpdate").returns({ exec: execStub } as never);
 
-      await repo.restore(noteId, userId);
-      const updateArg = stub.firstCall.args[1] as { $set: { deletedAt: null } };
-      expect(updateArg.$set.deletedAt).to.equal(null);
+      const deletedAt = new Date();
+      await repo.restore(noteId, userId, deletedAt);
+      expect(stub.firstCall.args[0]).to.include({ deletedAt });
+      const [stage] = stub.firstCall.args[1] as [{ $set: { deletedAt: null } }];
+      expect(stage.$set.deletedAt).to.equal(null);
     });
 
     it("permanentlyDelete returns true when deletedCount > 0", async () => {

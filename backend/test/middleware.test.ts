@@ -2,7 +2,7 @@ import { expect } from "chai";
 import sinon from "sinon";
 import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
-import { protect, optionalAuth } from "../src/middleware/auth.js";
+import { protect, optionalAuth, assertShownUser } from "../src/middleware/auth.js";
 import { requireTrustedOrigin } from "../src/middleware/csrf.js";
 import { notFound } from "../src/middleware/notFound.js";
 import { validateBody, validateQuery } from "../src/middleware/validate.js";
@@ -54,6 +54,56 @@ describe("Middleware", () => {
 
       expect(req.user).to.equal(undefined);
       expect(next.calledOnceWithExactly()).to.equal(true);
+    });
+
+    it("optionalAuth drops a deleted user but keeps the token user ID when lookup fails", async () => {
+      sinon.stub(authService, "verifyToken").returns({ id: "u1", sid: "s1" });
+      const lookup = sinon.stub(authService, "getCurrentUser");
+      const next = sinon.stub();
+
+      lookup.rejects(new AppError("User not found", 401, "USER_NOT_FOUND"));
+      const deletedReq = { cookies: { token: "valid" }, headers: {} } as unknown as Request;
+      await optionalAuth(deletedReq, {} as Response, next as unknown as NextFunction);
+      expect(deletedReq.user).to.equal(undefined);
+
+      lookup.rejects(new Error("db down"));
+      const offlineReq = { cookies: { token: "valid" }, headers: {} } as unknown as Request;
+      await optionalAuth(offlineReq, {} as Response, next as unknown as NextFunction);
+      expect(offlineReq.user).to.deep.equal({ id: "u1", name: "", email: "" });
+      expect(offlineReq.sessionId).to.equal("s1");
+      expect(next.calledTwice).to.equal(true);
+    });
+  });
+
+  describe("assertShownUser", () => {
+    const reqWith = (headers: Record<string, string>, sessionId?: string): Request =>
+      ({
+        user: { id: "u1", name: "Alex", email: "alex@example.com" },
+        sessionId,
+        headers,
+      }) as unknown as Request;
+
+    it("allows requests that match the signed-in account and session", () => {
+      expect(() => assertShownUser(reqWith({}), 409)).not.to.throw();
+      expect(() =>
+        assertShownUser(reqWith({ "x-session-user": "u1", "x-session-id": "s1" }, "s1"), 409),
+      ).not.to.throw();
+    });
+
+    it("rejects a tab showing another account or an older sign-in", () => {
+      for (const req of [
+        reqWith({ "x-session-user": "u2" }, "s1"),
+        reqWith({ "x-session-id": "s0" }, "s1"),
+        reqWith({ "x-session-id": "s1" }),
+      ]) {
+        try {
+          assertShownUser(req, 409);
+          expect.fail("Expected assertShownUser to throw");
+        } catch (err) {
+          expect((err as AppError).statusCode).to.equal(409);
+          expect((err as AppError).code).to.equal("SESSION_CHANGED");
+        }
+      }
     });
   });
 
@@ -165,11 +215,9 @@ describe("Middleware", () => {
       const limitedApp = express();
       limitedApp.use(authLimiter);
       limitedApp.get("/test", (_req, res) => res.json({ ok: true }));
-      limitedApp.use(
-        (err: AppError, _req: Request, res: Response, _next: NextFunction) => {
-          res.status(err.statusCode).json({ code: err.code });
-        },
-      );
+      limitedApp.use((err: AppError, _req: Request, res: Response, _next: NextFunction) => {
+        res.status(err.statusCode).json({ code: err.code });
+      });
 
       for (let i = 0; i < 20; i += 1) {
         await request(limitedApp).get("/test");
